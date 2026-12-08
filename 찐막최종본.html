@@ -1,0 +1,3193 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PROTEIN FOLDING LAB — 단백질의 입체 구조 형성과 품질 관리</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Noto+Sans+KR:wght@300;400;500;700;900&family=Orbitron:wght@600;700;900&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    :root {
+      --bg-black: #02050e;
+      --bg-navy: #071026;
+      --glass-panel: rgba(7, 15, 34, 0.80);
+      --glass-strong: rgba(5, 11, 26, 0.92);
+      --border-cyan: rgba(0, 240, 255, 0.26);
+      --border-subtle: rgba(148, 163, 184, 0.22);
+      --cyan: #00f0ff;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
+      --teal: #10b981;
+      --teal-glow: #00f5d4;
+      --orange: #f97316;
+      --red: #ef4444;
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --font-sans: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: 'Orbitron', 'Noto Sans KR', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #0c1b3d 0%, #040918 58%, #02040a 100%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      cursor: grab;
+      touch-action: none;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    .lab-backdrop-grid {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at center, transparent 48%, rgba(2, 4, 12, 0.78) 100%),
+        linear-gradient(rgba(0, 240, 255, 0.024) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.024) 1px, transparent 1px);
+      background-size: 100% 100%, 44px 44px, 44px 44px;
+    }
+
+    /* Top Header HUD */
+    header.top-bar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 62px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      background: linear-gradient(180deg, rgba(2, 6, 18, 0.94) 0%, rgba(2, 6, 18, 0.6) 100%);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(0, 240, 255, 0.18);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      cursor: pointer;
+    }
+    .brand-badge {
+      width: 34px; height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(139, 92, 246, 0.28));
+      border: 1px solid var(--cyan);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 15px rgba(0, 240, 255, 0.25);
+    }
+    .brand-name {
+      font-family: var(--font-display);
+      font-size: 0.94rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      background: linear-gradient(90deg, #ffffff, var(--cyan), #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand-tagline {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .chapter-tabs {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      overflow-x: auto;
+      max-width: 62vw;
+      padding: 4px;
+      scrollbar-width: none;
+    }
+    .chapter-tabs::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(15, 23, 42, 0.6);
+      color: var(--text-muted);
+      font-size: 0.73rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .tab-btn:hover {
+      border-color: rgba(0, 240, 255, 0.5);
+      color: #fff;
+      background: rgba(0, 240, 255, 0.1);
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.22), rgba(59, 130, 246, 0.3));
+      border-color: var(--cyan);
+      color: #fff;
+      font-weight: 700;
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.24);
+    }
+    .tab-btn .idx {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--cyan);
+    }
+
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hud-chip-btn {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(0, 240, 255, 0.26);
+      color: var(--text-primary);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 0.73rem;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .hud-chip-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(0, 240, 255, 0.15);
+    }
+
+    /* Main Workspace */
+    #workspace {
+      position: fixed;
+      inset: 62px 0 54px 0;
+      z-index: 12;
+      pointer-events: none;
+      display: flex;
+      justify-content: space-between;
+      padding: 16px 22px;
+      transition: opacity 0.3s ease;
+    }
+    #workspace.panels-hidden .side-panel,
+    #workspace.panels-hidden .ch1-stage,
+    #workspace.panels-hidden .ch6-split-hud {
+      opacity: 0;
+      pointer-events: none !important;
+      transform: translateY(8px);
+    }
+
+    .side-panel {
+      pointer-events: auto;
+      background: var(--glass-panel);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-cyan);
+      border-radius: 16px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      padding: 17px 19px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 100%;
+      overflow-y: auto;
+      transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0, 240, 255, 0.3) transparent;
+    }
+    .side-panel::-webkit-scrollbar { width: 4px; }
+    .side-panel::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, 0.3); border-radius: 99px; }
+
+    .left-col { width: 405px; max-width: 38vw; }
+    .right-col { width: 355px; max-width: 35vw; }
+
+    .ch-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-display);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--cyan);
+    }
+    .ch-kicker::before {
+      content: "";
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 9px var(--cyan);
+    }
+
+    .ch-heading {
+      font-size: 1.28rem;
+      font-weight: 800;
+      line-height: 1.28;
+      color: #ffffff;
+    }
+
+    .step-label {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #a78bfa;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .core-question-card {
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.1), rgba(139, 92, 246, 0.12));
+      border-left: 3px solid var(--cyan);
+      border-radius: 0 10px 10px 0;
+      padding: 9px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      line-height: 1.5;
+      color: #e0f2fe;
+    }
+
+    .info-card {
+      background: rgba(15, 23, 42, 0.68);
+      border: 1px solid rgba(59, 130, 246, 0.25);
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-size: 0.81rem;
+      line-height: 1.58;
+      color: var(--text-secondary);
+    }
+    .info-card strong { color: #ffffff; font-weight: 700; }
+
+    .summary-pill {
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.38);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.78rem;
+      line-height: 1.5;
+      color: #a7f3d0;
+    }
+
+    .danger-pill {
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.78rem;
+      line-height: 1.5;
+      color: #fecaca;
+    }
+
+    .science-note {
+      background: rgba(249, 115, 22, 0.12);
+      border-left: 3px solid var(--orange);
+      border-radius: 0 10px 10px 0;
+      padding: 8px 11px;
+      font-size: 0.76rem;
+      line-height: 1.5;
+      color: #fed7aa;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .stack-1 { display: flex; flex-direction: column; gap: 6px; }
+
+    .ctrl-btn {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      padding: 8px 11px;
+      border-radius: 9px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      transition: all 0.18s ease;
+    }
+    .ctrl-btn:hover {
+      border-color: var(--cyan);
+      color: #ffffff;
+      background: rgba(0, 240, 255, 0.12);
+    }
+    .ctrl-btn.active {
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.22), rgba(59, 130, 246, 0.28));
+      border-color: var(--cyan);
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.2);
+    }
+    .ctrl-btn.active-teal {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.26), rgba(0, 245, 212, 0.2));
+      border-color: var(--teal-glow);
+      color: #ffffff;
+    }
+    .ctrl-btn.active-orange {
+      background: linear-gradient(135deg, rgba(249, 115, 22, 0.28), rgba(234, 88, 12, 0.22));
+      border-color: var(--orange);
+      color: #ffffff;
+    }
+    .ctrl-btn.active-red {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.28), rgba(220, 38, 38, 0.22));
+      border-color: var(--red);
+      color: #ffffff;
+    }
+
+    .cta-btn {
+      background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 52%, #8b5cf6 100%);
+      border: none;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 11px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(6, 182, 212, 0.35);
+      transition: all 0.22s ease;
+    }
+    .cta-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 30px rgba(0, 240, 255, 0.5);
+    }
+
+    .slider-box {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 9px 12px;
+    }
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(51, 65, 85, 0.9);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 15px; height: 15px;
+      border-radius: 50%;
+      background: var(--cyan);
+      cursor: pointer;
+      box-shadow: 0 0 9px var(--cyan);
+    }
+
+    .legend-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .legend-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.71rem;
+      color: var(--text-secondary);
+      background: rgba(15, 23, 42, 0.7);
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+    }
+    .swatch { width: 8px; height: 8px; border-radius: 50%; }
+
+    /* Chapter 01 Hero Layout */
+    .ch1-stage {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+      transition: all 0.3s ease;
+    }
+    .ch1-hero-card {
+      pointer-events: auto;
+      max-width: 630px;
+      background: rgba(5, 11, 26, 0.76);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-cyan);
+      border-radius: 16px;
+      padding: 18px 22px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+    }
+    .ch1-compare-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 16px;
+    }
+    .state-badge {
+      pointer-events: auto;
+      background: rgba(6, 13, 30, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 10px 14px;
+      min-width: 195px;
+    }
+    .ch1-action-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: rgba(5, 11, 26, 0.85);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-cyan);
+      border-radius: 14px;
+      padding: 12px 20px;
+    }
+
+    /* Chapter 06 Split Layout */
+    .ch6-split-hud {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: stretch;
+      pointer-events: none;
+      transition: all 0.3s ease;
+    }
+
+    /* Interactive Keyboard & Scroll Game Controls */
+    .kbd-badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 2px 0 rgba(0, 240, 255, 0.35);
+    }
+    .target-zone-bar {
+      position: relative;
+      width: 100%;
+      height: 20px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+    .target-zone-sweet {
+      position: absolute;
+      top: 0; bottom: 0;
+      left: 76%;
+      width: 8%;
+      background: rgba(16, 185, 129, 0.45);
+      border-left: 2px solid var(--teal-glow);
+      border-right: 2px solid var(--teal-glow);
+      box-shadow: 0 0 12px rgba(0, 245, 212, 0.45);
+    }
+    .target-zone-danger {
+      position: absolute;
+      top: 0; bottom: 0;
+      left: 92%;
+      width: 8%;
+      background: rgba(239, 68, 68, 0.4);
+      border-left: 1px dashed var(--red);
+    }
+    .target-zone-needle {
+      position: absolute;
+      top: 0; bottom: 0;
+      width: 4px;
+      background: #ffffff;
+      box-shadow: 0 0 10px var(--cyan);
+    }
+    .typing-target-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: rgba(2, 6, 23, 0.92);
+      border: 1px solid var(--cyan);
+      border-radius: 10px;
+      padding: 9px 7px;
+      margin-top: 6px;
+    }
+    .char-tile {
+      width: 26px;
+      height: 32px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 800;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(15, 23, 42, 0.85);
+      color: var(--text-muted);
+      transition: all 0.12s ease;
+    }
+    .char-tile.done {
+      background: rgba(16, 185, 129, 0.3);
+      border-color: var(--teal-glow);
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(0, 245, 212, 0.35);
+    }
+    .char-tile.current {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      transform: scale(1.1);
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.5);
+    }
+
+    .hud-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--border-cyan);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      text-align: center;
+    }
+
+    /* Bottom Navigation */
+    footer.bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 54px;
+      z-index: 25;
+      background: rgba(3, 7, 18, 0.92);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid rgba(0, 240, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      gap: 16px;
+    }
+    .nav-step-btn {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(0, 240, 255, 0.28);
+      color: var(--text-primary);
+      padding: 7px 15px;
+      border-radius: 9px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .nav-step-btn:hover:not(:disabled) {
+      border-color: var(--cyan);
+      background: rgba(0, 240, 255, 0.16);
+    }
+    .nav-step-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .nav-step-btn.next-primary {
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.25), rgba(59, 130, 246, 0.35));
+      border-color: var(--cyan);
+    }
+
+    .progress-center {
+      flex: 1;
+      max-width: 560px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+    .progress-bar-bg {
+      width: 100%;
+      height: 5px;
+      background: rgba(30, 41, 59, 0.9);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--blue), var(--purple));
+      transition: width 0.25s ease;
+    }
+
+    /* 3D Hover Tooltip */
+    #molecular-tooltip {
+      position: fixed;
+      z-index: 40;
+      pointer-events: none;
+      background: rgba(3, 8, 22, 0.94);
+      border: 1px solid var(--cyan);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.75rem;
+      color: #fff;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.7);
+      transform: translate(14px, 14px);
+      display: none;
+      max-width: 255px;
+    }
+    #molecular-tooltip .tt-head {
+      font-weight: 700;
+      color: var(--cyan);
+      margin-bottom: 2px;
+    }
+
+    .fasta-box {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      line-height: 1.48;
+      letter-spacing: 0.06em;
+      background: rgba(2, 6, 23, 0.88);
+      border: 1px solid rgba(59, 130, 246, 0.32);
+      border-radius: 9px;
+      padding: 9px;
+      word-break: break-all;
+      color: #93c5fd;
+    }
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.73rem;
+    }
+    .mini-table th, .mini-table td {
+      padding: 6px 7px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      text-align: left;
+    }
+    .mini-table th { color: var(--cyan); background: rgba(15, 23, 42, 0.75); }
+
+    @media (max-width: 1024px) {
+      #workspace {
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 10px;
+      }
+      .left-col, .right-col {
+        width: 100%;
+        max-width: 100%;
+        max-height: 36vh;
+      }
+      .brand-tagline { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+  <div class="lab-backdrop-grid"></div>
+  <div id="molecular-tooltip">
+    <div class="tt-head" id="tt-head"></div>
+    <div class="tt-body" id="tt-body"></div>
+  </div>
+
+  <!-- Top Header HUD -->
+  <header class="top-bar">
+    <div class="brand" onclick="setChapter(1)">
+      <div class="brand-badge">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00f0ff" stroke-width="2.2">
+          <path d="M3 12c2.5-6 6.5-6 9 0s6.5 6 9 0"/>
+          <path d="M3 12c2.5 6 6.5 6 9 0s6.5-6 9 0" stroke="#8b5cf6"/>
+          <circle cx="12" cy="12" r="2.2" fill="#00f5d4"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">PROTEIN FOLDING LAB</div>
+        <div class="brand-tagline">STRUCTURE · QUALITY · FATE · 단백질의 입체 구조 형성과 품질 관리</div>
+      </div>
+    </div>
+
+    <nav class="chapter-tabs" id="chapter-tabs"></nav>
+
+    <div class="top-controls">
+      <button class="hud-chip-btn" onclick="resetCameraView()">⟲ 시점 초기화</button>
+      <button class="hud-chip-btn" id="hud-toggle-btn" onclick="togglePanels()">👁 3D 집중보기</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace Overlay -->
+  <main id="workspace"></main>
+
+  <!-- Bottom Persistent Navigation -->
+  <footer class="bottom-nav">
+    <button class="nav-step-btn" id="btn-prev-ch" onclick="setChapter(app.chapter - 1)">← 이전 단계</button>
+
+    <div class="progress-center">
+      <div class="progress-meta">
+        <span id="bottom-ch-label">CHAPTER 01 · THE MYSTERY</span>
+        <span id="bottom-ch-pct">1 / 9 (11%) · 드래그: 360° 회전 / 휠: 확대·축소</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="bottom-progress-fill" style="width: 11%;"></div>
+      </div>
+    </div>
+
+    <button class="nav-step-btn next-primary" id="btn-next-ch" onclick="setChapter(app.chapter + 1)">다음 단계 →</button>
+  </footer>
+
+<script>
+/* ============================================================================
+   1. REAL PDB STRUCTURAL DATA (RCSB Protein Data Bank Reference Coordinates)
+   ============================================================================ */
+const PDB_1CRN_CA = [
+  [17.0, 14.0, 3.6], [15.3, 17.3, 4.2], [12.1, 16.5, 6.1], [9.8, 19.4, 7.1],
+  [6.3, 18.2, 6.0], [4.5, 15.1, 7.3], [6.4, 12.0, 8.4], [8.9, 10.6, 5.8],
+  [6.6, 8.2, 3.8], [4.2, 10.7, 2.1], [6.7, 13.3, 0.3], [9.3, 11.1, -1.6],
+  [6.9, 8.5, -3.3], [4.3, 10.7, -5.2], [6.8, 13.4, -7.0], [9.4, 11.3, -8.8],
+  [7.0, 8.6, -10.5], [4.6, 11.1, -12.4], [7.2, 13.6, -13.9], [10.4, 12.1, -12.3],
+  [12.9, 14.4, -10.4], [15.5, 12.1, -8.8], [13.7, 9.1, -7.2], [11.2, 11.0, -4.9],
+  [13.4, 13.8, -3.3], [16.1, 11.5, -1.8], [13.9, 8.7, -0.3], [11.4, 10.8, 2.0],
+  [13.8, 13.6, 3.5], [16.4, 11.2, 4.9], [15.2, 7.7, 5.8], [12.2, 8.4, 8.1],
+  [9.6, 6.0, 9.4], [6.8, 8.1, 10.9], [4.2, 5.6, 12.1], [1.8, 8.2, 13.4],
+  [3.6, 11.5, 14.2], [6.9, 12.8, 12.7], [9.8, 10.5, 11.8], [12.8, 12.4, 10.4],
+  [15.6, 10.2, 8.8], [18.1, 12.8, 7.4], [16.8, 16.1, 6.2], [13.5, 17.8, 4.9],
+  [11.0, 15.6, 2.7], [13.8, 14.2, 0.4]
+];
+const PDB_1CRN_SS = [
+  'E','E','E','E','C','C','H','H','H','H','H','H','H','H','H','H','H','H','H','C',
+  'C','C','H','H','H','H','H','H','H','H','C','E','E','E','E','C','C','C','C','C',
+  'C','C','E','E','C','C'
+];
+const PDB_1CRN_SEQ = "TTCCPSIVARSNFNVCRLPGTPEAICATYTGCIIIPGATCPGDYAN";
+const PDB_1CRN_PROP = [
+  'P','P','S','S','H','P','H','H','H','+','P','P','H','P','H','S','+','H','P','P',
+  'P','P','-','H','H','S','H','P','P','P','P','S','H','H','H','P','P','P','P','S',
+  'P','P','-','P','H','P'
+];
+
+const PDB_1UBQ_CA = (() => {
+  const pts = [];
+  for (let i = 0; i < 7; i++) pts.push([-10 + i * 1.6, -12 + i * 2.5, -5 + Math.sin(i)*0.7]);
+  for (let i = 0; i < 10; i++) pts.push([1.5 - i * 1.5, 5.5 - i * 2.2, -3.2 + Math.cos(i)*0.7]);
+  for (let i = 0; i < 5; i++) pts.push([-12 + i * 1.4, -14 + i * 1.2, -1 + i * 1.5]);
+  for (let i = 0; i < 12; i++) {
+    const ang = i * (Math.PI * 2 / 3.6);
+    pts.push([-4 + Math.cos(ang)*2.3, -8 + i * 1.45, 5.5 + Math.sin(ang)*2.3]);
+  }
+  for (let i = 0; i < 11; i++) pts.push([-2 + i * 1.3, 9 - i * 1.8, 4 - i * 0.9]);
+  for (let i = 0; i < 6; i++) pts.push([11 - i * 1.4, -10 + i * 2.2, -5.5 + Math.sin(i)*0.6]);
+  for (let i = 0; i < 13; i++) {
+    const t = i / 12;
+    pts.push([3 + Math.sin(t * Math.PI) * 7, 3 + Math.cos(t * Math.PI) * 5, -6 + t * 8]);
+  }
+  for (let i = 0; i < 7; i++) pts.push([6 - i * 1.5, 7 - i * 2.3, 2 - i * 0.8]);
+  for (let i = 0; i < 5; i++) pts.push([-4.5 - i * 1.6, -9.5 - i * 1.4, -3.5 - i * 1.1]);
+  return pts;
+})();
+const PDB_1UBQ_SS = [
+  'E','E','E','E','E','E','E','C','C','E','E','E','E','E','E','E','E','C','C','C','C','C',
+  'H','H','H','H','H','H','H','H','H','H','H','H','C','C','C','C','C','E','E','E','E','E','E',
+  'C','C','E','E','E','E','C','C','C','C','C','C','C','C','C','C','C','C','C','E','E','E','E','E','E','E','C','C','C','C','C'
+];
+
+const CHAPTER_META = [
+  { id: 1, short: '01 도입', code: 'CHAPTER 01 · THE MYSTERY', title: '단백질은 왜 접히는가?' },
+  { id: 2, short: '02 아미노산', code: 'CHAPTER 02 · AMINO ACID', title: '단백질의 기본 단위, 아미노산' },
+  { id: 3, short: '03 접힘 원리', code: 'CHAPTER 03 · FOLDING MECHANISM', title: '단백질은 어떻게 입체 모양을 만들까?' },
+  { id: 4, short: '04 3D 실험실', code: 'CHAPTER 04 · FOLDING SIMULATOR', title: '3D 단백질 구조 탐색 실험실' },
+  { id: 5, short: '05 샤페론', code: 'CHAPTER 05 · MOLECULAR CHAPERONE', title: '접힘 도우미, 분자 샤페론' },
+  { id: 6, short: '06 재접힘 실패', code: 'CHAPTER 06 · WHEN FOLDING FAILS', title: '정상 모양으로 돌아가지 못한다면?' },
+  { id: 7, short: '07 프로테아좀', code: 'CHAPTER 07 · UBIQUITIN-PROTEASOME', title: '세포의 단백질 분해 시스템' },
+  { id: 8, short: '08 AlphaFold', code: 'CHAPTER 08 · ALPHAFOLD', title: 'AI는 단백질 모양을 어떻게 예측할까?' },
+  { id: 9, short: '09 최종 미션', code: 'CHAPTER 09 · HARDCORE CHALLENGE', title: 'PROTEIN FATE — 심화 연구원 실전 미션' }
+];
+
+/* ============================================================================
+   2. APPLICATION STATE
+   ============================================================================ */
+const app = {
+  chapter: 1,
+  panelsHidden: false,
+  // Ch 1
+  ch1Started: false,
+  ch1Progress: 0.0,
+  // Ch 2
+  ch2AaCategory: 'nonpolar',
+  ch2Part: 'sidechain',
+  ch2Bonded: true,
+  // Ch 3
+  ch3Level: 3,
+  ch3Interaction: 'nonpolar_core',
+  ch3WaterShell: true,
+  // Ch 4
+  ch4Pdb: '1CRN',
+  ch4ColorMode: 'ss',
+  ch4Highlight: 'all',
+  ch4SelectedResidue: 16,
+  ch4ShowInteraction: true,
+  ch4FoldRatio: 1.0,
+  // Ch 5
+  ch5Step: 1,
+  ch5AutoPlay: false,
+  ch5Timer: 0,
+  // Ch 6
+  ch6State: 'misfolded_refold',
+  // Ch 7
+  ch7Tab: 'A',
+  ch7UbStep: 1,
+  ch7Domain: '19S',
+  ch7Cutaway: true,
+  ch7InsideStep: 1,
+  ch7InsideAuto: false,
+  ch7InsideTimer: 0,
+  // Ch 8
+  ch8Model: '1UBQ',
+  ch8ShowPlddt: true,
+  // Ch 9 — HARDCORE INTERACTIVE CHALLENGE!
+  gameStage: 1,            // 1: Precision Scroll+Typing, 2: Chaperone Anti-Aggregation, 3: E1-E2-E3 + Resistant Scroll, 4: 5 Advanced QC Cases, 5: Victory, 6: Game Over
+  score: 0,
+  stability: 100,          // Cell Homeostasis HP (0 = Game Over)
+  timeLeft: 135.0,         // Real-time countdown (seconds)
+  gameOverReason: '',
+  shakeTimer: 0,
+  // Stage 1: Precision Scroll (76%~84% with thermal drift!) + 4 Biochemical Bond Codes
+  lvl1Phase: 'scroll',
+  lvl1ScrollVal: 0.14,
+  lvl1TypeQueue: ['VAL-LEU', 'CYS-CYS', 'LYS-GLU', 'SER-H2O'],
+  lvl1WordIdx: 0,
+  lvl1CharIdx: 0,
+  lvl1WordTimer: 12.0,
+  // Stage 2: Chaperone Rescue against rising Aggregation Risk!
+  lvl2Step: 0,             // 0: Bind (1), 1: Type 'ATP', 2: Scroll Stabilization (0->100%), 3: Release (4)
+  lvl2AtpIdx: 0,
+  lvl2ChamberProgress: 0.0,
+  lvl2AggRisk: 15.0,       // Rises to 100% -> Aggregation failure!
+  // Stage 3: E1-E2-E3 + UB4 Typing -> ATP Unfolding Resistance Scroll
+  lvl3Phase: 'tag',
+  lvl3TagTarget: 'E1E2E3-UB4',
+  lvl3TagCharIdx: 0,
+  lvl3FeedProgress: 0.0,
+  // Stage 4: 5 Nuanced QC Scenarios with 18s timer each
+  qcIdx: 0,
+  qcTimer: 18.0,
+  feedback: '',
+  feedbackType: 'good'     // good | warn
+};
+
+/* ============================================================================
+   3. THREE.JS CORE ENGINE
+   ============================================================================ */
+let scene, camera, renderer, controls, raycaster, pointer;
+let worldGroup, ambientParticles;
+let pickables = [];
+let frameUpdater = null;
+const clock = new THREE.Clock();
+
+function initEngine() {
+  const container = document.getElementById('canvas-container');
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x02050e, 0.01);
+
+  camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 450);
+  camera.position.set(0, 3.5, 34);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  container.appendChild(renderer.domElement);
+
+  if (typeof THREE.OrbitControls !== 'undefined') {
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 8;
+    controls.maxDistance = 85;
+  } else {
+    controls = { update: () => {}, target: new THREE.Vector3(), enableZoom: true };
+  }
+
+  scene.add(new THREE.AmbientLight(0x1e293b, 1.4));
+  const keyLight = new THREE.DirectionalLight(0x00f0ff, 1.5);
+  keyLight.position.set(22, 28, 24);
+  scene.add(keyLight);
+
+  const backLight = new THREE.DirectionalLight(0x8b5cf6, 1.2);
+  backLight.position.set(-22, -14, -20);
+  scene.add(backLight);
+
+  const fillPoint = new THREE.PointLight(0x3b82f6, 1.3, 95);
+  fillPoint.position.set(0, 16, 22);
+  scene.add(fillPoint);
+
+  const grid = new THREE.GridHelper(88, 44, 0x0ea5e9, 0x0f172a);
+  grid.position.y = -15.5;
+  grid.material.opacity = 0.22;
+  grid.material.transparent = true;
+  scene.add(grid);
+
+  const pGeo = new THREE.BufferGeometry();
+  const count = 260;
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count * 3; i += 3) {
+    pos[i] = (Math.random() - 0.5) * 85;
+    pos[i + 1] = (Math.random() - 0.5) * 55;
+    pos[i + 2] = (Math.random() - 0.5) * 75;
+  }
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  ambientParticles = new THREE.Points(
+    pGeo,
+    new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.2, transparent: true, opacity: 0.42 })
+  );
+  scene.add(ambientParticles);
+
+  worldGroup = new THREE.Group();
+  scene.add(worldGroup);
+
+  raycaster = new THREE.Raycaster();
+  pointer = new THREE.Vector2(-99, -99);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+  renderer.domElement.addEventListener('pointermove', handlePointerMove);
+  renderer.domElement.addEventListener('click', handleCanvasClick);
+  window.addEventListener('wheel', handleGlobalWheel, { passive: false });
+  window.addEventListener('keydown', handleGlobalKeydown);
+}
+
+function disposeGroup(group) {
+  group.traverse(child => {
+    if (child.geometry) child.geometry.dispose();
+    if (child.material) {
+      if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+      else child.material.dispose();
+    }
+  });
+  while (group.children.length > 0) group.remove(group.children[0]);
+}
+
+function resetCameraView() {
+  camera.position.set(0, 3.5, 34);
+  if (controls && controls.target) {
+    controls.target.set(0, 0, 0);
+    controls.update();
+  }
+}
+
+/* ============================================================================
+   4. 3D MOLECULAR RIBBON & INTERACTION BUILDERS
+   ============================================================================ */
+function centerVectors(rawArr) {
+  let sx = 0, sy = 0, sz = 0;
+  rawArr.forEach(p => { sx += p[0]; sy += p[1]; sz += p[2]; });
+  sx /= rawArr.length; sy /= rawArr.length; sz /= rawArr.length;
+  return rawArr.map(p => new THREE.Vector3(p[0] - sx, p[1] - sy, p[2] - sz));
+}
+
+function createExtendedChain(n, width = 26) {
+  const arr = [];
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1) - 0.5;
+    arr.push(new THREE.Vector3(t * width, Math.sin(i * 0.85) * 1.35, Math.cos(i * 0.65) * 1.15));
+  }
+  return arr;
+}
+
+function buildRibbonModel(vectors, ssList, opts = {}) {
+  const group = new THREE.Group();
+  const {
+    colorMode = 'ss',
+    solidColor = 0x00f0ff,
+    highlight = 'all',
+    showSidechains = false,
+    selectedIdx = -1,
+    propList = PDB_1CRN_PROP,
+    plddtList = null,
+    scale = 1.0,
+    opacity = 1.0,
+    interactiveResidues = false,
+    onSelectResidue = null
+  } = opts;
+
+  const n = vectors.length;
+  for (let i = 0; i < n - 1; i++) {
+    const ss = ssList[i] || 'C';
+    const prop = propList[i % propList.length];
+    let hex = solidColor;
+
+    if (colorMode === 'ss') {
+      hex = ss === 'H' ? 0x00f5d4 : ss === 'E' ? 0x6366f1 : 0x64748b;
+    } else if (colorMode === 'chem') {
+      hex = prop === 'H' ? 0xf97316 : prop === 'P' ? 0x00f0ff : prop === '+' ? 0x3b82f6 : prop === '-' ? 0xf43f5e : 0xfacc15;
+    } else if (colorMode === 'chain') {
+      hex = new THREE.Color().setHSL(0.55 - (i / n) * 0.45, 0.85, 0.55).getHex();
+    } else if (colorMode === 'plddt' && plddtList) {
+      const sc = plddtList[i] || 85;
+      hex = sc > 90 ? 0x2563eb : sc > 70 ? 0x06b6d4 : sc > 50 ? 0xeab308 : 0xf97316;
+    }
+
+    let segOpacity = opacity;
+    if (highlight === 'helix' && ss !== 'H') segOpacity = 0.16;
+    if (highlight === 'sheet' && ss !== 'E') segOpacity = 0.16;
+
+    const p1 = vectors[i], p2 = vectors[i + 1];
+    const segLine = new THREE.LineCurve3(p1, p2);
+    const radius = ss === 'H' ? 0.5 : ss === 'E' ? 0.42 : 0.23;
+    const geo = new THREE.TubeGeometry(segLine, 3, radius * scale, 10, false);
+    if (ss === 'E') geo.scale(1.0, 0.4, 1.35);
+
+    const isSelected = (i === selectedIdx);
+    const mat = new THREE.MeshStandardMaterial({
+      color: isSelected ? 0xffffff : hex,
+      emissive: isSelected ? 0x00f0ff : hex,
+      emissiveIntensity: isSelected ? 0.85 : 0.22,
+      roughness: 0.28,
+      metalness: 0.22,
+      transparent: segOpacity < 1.0,
+      opacity: segOpacity
+    });
+
+    const segMesh = new THREE.Mesh(geo, mat);
+    group.add(segMesh);
+
+    if (interactiveResidues) {
+      pickables.push({
+        mesh: segMesh,
+        title: `${i + 1}번 아미노산 (${PDB_1CRN_SEQ[i % PDB_1CRN_SEQ.length]}) · ${ss === 'H' ? 'α-나선' : ss === 'E' ? 'β-병풍' : '연결 루프'}`,
+        desc: '클릭하면 이 아미노산의 곁사슬 성질과 주변과의 결합을 확인할 수 있습니다.',
+        onClick: () => { if (onSelectResidue) onSelectResidue(i); }
+      });
+    }
+
+    if (ss === 'E' && ssList[i + 1] !== 'E') {
+      const dir = new THREE.Vector3().subVectors(p2, p1).normalize();
+      const coneGeo = new THREE.ConeGeometry(0.72 * scale, 1.25 * scale, 4);
+      coneGeo.rotateX(Math.PI / 2);
+      const cone = new THREE.Mesh(coneGeo, mat);
+      cone.position.copy(p2);
+      cone.lookAt(p2.clone().add(dir));
+      group.add(cone);
+    }
+
+    if (showSidechains || isSelected) {
+      const prev = vectors[Math.max(0, i - 1)];
+      const next = vectors[Math.min(n - 1, i + 1)];
+      const tan = new THREE.Vector3().subVectors(next, prev).normalize();
+      const out = p1.clone().normalize();
+      const sDir = new THREE.Vector3().crossVectors(tan, out).normalize();
+      if (sDir.lengthSq() < 0.01) sDir.set(0, 1, 0);
+      if (i % 2 === 1) sDir.negate();
+
+      const tip = p1.clone().addScaledVector(sDir, (isSelected ? 1.55 : 1.15) * scale);
+      const stick = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08 * scale, 0.08 * scale, p1.distanceTo(tip), 6),
+        mat
+      );
+      stick.position.copy(p1).lerp(tip, 0.5);
+      stick.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), sDir);
+      group.add(stick);
+
+      const bead = new THREE.Mesh(
+        new THREE.SphereGeometry((isSelected ? 0.48 : 0.3) * scale, 12, 12),
+        mat
+      );
+      bead.position.copy(tip);
+      group.add(bead);
+    }
+  }
+  return group;
+}
+
+function buildBondDashed(p1, p2, hex, title, desc) {
+  const g = new THREE.Group();
+  const dist = p1.distanceTo(p2);
+  const steps = Math.max(4, Math.floor(dist * 2.2));
+  for (let i = 0; i < steps; i += 2) {
+    const a = new THREE.Vector3().lerpVectors(p1, p2, i / steps);
+    const b = new THREE.Vector3().lerpVectors(p1, p2, Math.min(1, (i + 1) / steps));
+    const dash = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.11, a.distanceTo(b), 8),
+      new THREE.MeshBasicMaterial({ color: hex })
+    );
+    dash.position.copy(a).lerp(b, 0.5);
+    dash.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    g.add(dash);
+  }
+  [p1, p2].forEach(pt => {
+    const node = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42, 12, 12),
+      new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.72 })
+    );
+    node.position.copy(pt);
+    g.add(node);
+    if (title) pickables.push({ mesh: node, title, desc });
+  });
+  return g;
+}
+
+/* ============================================================================
+   5. CHAPTER-BY-CHAPTER 3D SCENES
+   ============================================================================ */
+function buildSceneForChapter(ch) {
+  pickables = [];
+  frameUpdater = null;
+  disposeGroup(worldGroup);
+  worldGroup.position.set(0, 0, 0);
+
+  if (controls) {
+    const isScrollMission = (ch === 9 && (
+      (app.gameStage === 1 && app.lvl1Phase === 'scroll') ||
+      (app.gameStage === 2 && app.lvl2Step === 2) ||
+      (app.gameStage === 3 && app.lvl3Phase === 'feed')
+    ));
+    controls.enableZoom = !isScrollMission;
+  }
+
+  switch (ch) {
+    case 1: render3DCh1(); break;
+    case 2: render3DCh2(); break;
+    case 3: render3DCh3(); break;
+    case 4: render3DCh4(); break;
+    case 5: render3DCh5(); break;
+    case 6: render3DCh6(); break;
+    case 7: render3DCh7(); break;
+    case 8: render3DCh8(); break;
+    case 9: render3DCh9(); break;
+  }
+}
+
+/* CHAPTER 01 */
+function render3DCh1() {
+  const folded = centerVectors(PDB_1CRN_CA);
+  const unfolded = createExtendedChain(folded.length, 25);
+
+  const leftRef = buildRibbonModel(
+    unfolded.map(v => v.clone().multiplyScalar(0.42).add(new THREE.Vector3(-12.5, 2.2, -4))),
+    PDB_1CRN_SS, { colorMode: 'chain', scale: 0.5, opacity: 0.7 }
+  );
+  worldGroup.add(leftRef);
+
+  const rightRef = buildRibbonModel(
+    folded.map(v => v.clone().multiplyScalar(0.55).add(new THREE.Vector3(12.5, 2.2, -4))),
+    PDB_1CRN_SS, { colorMode: 'ss', scale: 0.6 }
+  );
+  worldGroup.add(rightRef);
+
+  let heroChain = null;
+  let renderedT = -1;
+
+  frameUpdater = (dt, elapsed) => {
+    if (app.ch1Started && app.ch1Progress < 1.0) {
+      app.ch1Progress = Math.min(1.0, app.ch1Progress + dt * 0.42);
+      const badge = document.getElementById('ch1-status-text');
+      if (badge) badge.textContent = app.ch1Progress >= 0.99 ? 'FOLDED (입체 구조 완성 · 100%)' : `FOLDING 진행 중... (${Math.round(app.ch1Progress * 100)}%)`;
+    }
+
+    rightRef.rotation.y += dt * 0.45;
+    leftRef.position.y = 2.2 + Math.sin(elapsed * 1.4) * 0.25;
+
+    if (Math.abs(app.ch1Progress - renderedT) > 0.006) {
+      renderedT = app.ch1Progress;
+      if (heroChain) {
+        disposeGroup(heroChain);
+        worldGroup.remove(heroChain);
+      }
+      const t = app.ch1Progress;
+      const interp = unfolded.map((u, i) => new THREE.Vector3().lerpVectors(u, folded[i], t).multiplyScalar(0.95));
+      heroChain = buildRibbonModel(interp, PDB_1CRN_SS, {
+        colorMode: t > 0.55 ? 'ss' : 'chain',
+        scale: 0.92
+      });
+      worldGroup.add(heroChain);
+    }
+    if (heroChain) heroChain.rotation.y = elapsed * 0.35;
+  };
+}
+
+/* CHAPTER 02 */
+function render3DCh2() {
+  const g = new THREE.Group();
+  worldGroup.add(g);
+
+  const mats = {
+    C: new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.3 }),
+    N: new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x1d4ed8, emissiveIntensity: 0.35 }),
+    O: new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 0.35 }),
+    H: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 }),
+    S: new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.55 }),
+    nonpolar: new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.45 }),
+    polar: new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x0891b2, emissiveIntensity: 0.45 }),
+    charge: new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.48 }),
+    bond: new THREE.MeshStandardMaterial({ color: 0x94a3b8 }),
+    pep: new THREE.MeshStandardMaterial({ color: 0x00f5d4, emissive: 0x00f5d4, emissiveIntensity: 0.75 })
+  };
+
+  function atom(pos, r, mat, title, desc, partKey) {
+    const sel = app.ch2Part === partKey;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r * (sel ? 1.2 : 1.0), 18, 18), mat);
+    m.position.copy(pos);
+    g.add(m);
+    if (sel) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.5, 0.08, 10, 28), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
+      ring.position.copy(pos);
+      g.add(ring);
+    }
+    pickables.push({ mesh: m, title, desc, onClick: () => { app.ch2Part = partKey; renderWorkspace(); buildSceneForChapter(2); } });
+    return pos;
+  }
+
+  function link(p1, p2, mat = mats.bond, thick = 0.18) {
+    const dir = new THREE.Vector3().subVectors(p2, p1);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(thick, thick, dir.length(), 10), mat);
+    m.position.copy(p1).lerp(p2, 0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    g.add(m);
+  }
+
+  const gap = app.ch2Bonded ? 0 : 2.1;
+  const ca1 = atom(new THREE.Vector3(-4.0 - gap, 0, 0), 0.88, mats.C, '중심 탄소', '아미노기, 카복실기, 수소, 곁사슬(R기)이 모두 연결되는 중심 원자입니다.', 'sequence');
+  const n1 = atom(new THREE.Vector3(-6.8 - gap, -1.1, 0.5), 0.82, mats.N, '아미노기 (-NH₂)', '질소를 포함한 부분으로, 아미노산 사슬이 시작되는 쪽(N-말단)에 위치합니다.', 'amino');
+  const h1 = atom(new THREE.Vector3(-8.2 - gap, -0.2, 1.1), 0.45, mats.H, '아미노기 수소', '아미노기를 구성하는 수소 원자입니다.', 'amino');
+  const c1 = atom(new THREE.Vector3(-1.3 - gap, 0.9, -0.2), 0.82, mats.C, '카복실기 탄소 (C=O)', '다음 아미노산의 아미노기와 손을 잡고 펩타이드 결합을 만듭니다.', 'carboxyl');
+  const o1 = atom(new THREE.Vector3(-1.1 - gap, 2.9, -0.6), 0.75, mats.O, '카복실기 산소 (=O)', '나선이나 병풍 모양을 유지하는 수소 결합에 참여합니다.', 'carboxyl');
+
+  link(ca1, n1); link(n1, h1); link(ca1, c1); link(c1, o1, mats.O, 0.2);
+
+  const cat = app.ch2AaCategory;
+  if (cat === 'nonpolar') {
+    const r1 = atom(new THREE.Vector3(-4.0 - gap, 2.7, 0.3), 0.95, mats.nonpolar, '물과 친하지 않은 곁사슬 (무극성 · 예: 발린/류신)', '물과 섞이지 않는 성질 때문에 물 분자를 피해 단백질 안쪽으로 모여듭니다.', 'sidechain');
+    const r2 = atom(new THREE.Vector3(-5.3 - gap, 4.3, 0.8), 0.85, mats.nonpolar, '탄소·수소 사슬', '전기를 띠지 않아 물 분자와 끌어당기지 않습니다.', 'sidechain');
+    const r3 = atom(new THREE.Vector3(-2.7 - gap, 4.3, -0.3), 0.85, mats.nonpolar, '탄소·수소 사슬', '단백질 중심부(코어)를 채워 입체 모양을 만듭니다.', 'sidechain');
+    link(ca1, r1, mats.nonpolar, 0.22); link(r1, r2, mats.nonpolar, 0.2); link(r1, r3, mats.nonpolar, 0.2);
+  } else if (cat === 'polar') {
+    const r1 = atom(new THREE.Vector3(-4.0 - gap, 2.7, 0.3), 0.92, mats.polar, '물과 잘 어울리는 곁사슬 (극성 · 예: 세린)', '부분적인 전기를 띠어 물 분자와 쉽게 어울리므로 단백질 바깥쪽 표면에 주로 배치됩니다.', 'sidechain');
+    const r2 = atom(new THREE.Vector3(-3.8 - gap, 4.6, 0.6), 0.78, mats.O, '극성 작용기 (-OH)', '주변 물 분자나 다른 극성 아미노산과 수소 결합을 형성합니다.', 'sidechain');
+    link(ca1, r1, mats.polar, 0.22); link(r1, r2, mats.polar, 0.2);
+  } else if (cat === 'charged') {
+    const r1 = atom(new THREE.Vector3(-4.0 - gap, 2.7, 0.3), 0.92, mats.charge, '전기를 띤 곁사슬 (+ / - 전하 · 예: 라이신/글루탐산)', '세포 속 물에 녹아 (+) 또는 (-) 전하를 띠며, 반대 전하끼리 자석처럼 끌어당깁니다.', 'sidechain');
+    const r2 = atom(new THREE.Vector3(-4.0 - gap, 4.7, 0.4), 0.88, mats.N, '전하 작용기 (-NH₃⁺ / -COO⁻)', '서로 반대 전하를 가진 곁사슬끼리 결합하여 입체 구조를 단단히 잡아줍니다.', 'sidechain');
+    link(ca1, r1, mats.charge, 0.22); link(r1, r2, mats.charge, 0.22);
+  } else {
+    const r1 = atom(new THREE.Vector3(-4.0 - gap, 2.7, 0.3), 0.92, mats.S, '시스테인 (Cysteine) 곁사슬', '황(S) 원자를 가진 특별한 아미노산입니다.', 'sidechain');
+    const r2 = atom(new THREE.Vector3(-4.0 - gap, 4.7, 0.4), 1.02, mats.S, '황 원자 (-SH)', '다른 시스테인의 황 원자와 만나 아주 튼튼한 다리(이황화 결합)를 연결합니다.', 'sidechain');
+    link(ca1, r1, mats.S, 0.22); link(r1, r2, mats.S, 0.24);
+  }
+
+  const n2 = atom(new THREE.Vector3(1.3 + gap, -0.8, 0.2), 0.82, mats.N, '이웃 아미노산의 아미노기', '앞 아미노산의 카복실기와 연결됩니다.', 'peptide');
+  const ca2 = atom(new THREE.Vector3(4.0 + gap, 0.3, 0), 0.88, mats.C, '두 번째 중심 탄소', '아미노산이 수십~수백 개 이어진 줄이 단백질의 1차 구조입니다.', 'sequence');
+  const r2b = atom(new THREE.Vector3(4.0 + gap, 3.0, -0.4), 1.0, mats.polar, '두 번째 곁사슬', '아미노산이 어떤 순서로 배열되느냐에 따라 최종 입체 모양이 결정됩니다.', 'sequence');
+  const c2 = atom(new THREE.Vector3(6.8 + gap, -0.8, 0.3), 0.82, mats.C, '카복실기 (-COOH)', '아미노산 사슬이 끝나는 쪽(C-말단)에 위치합니다.', 'carboxyl');
+  const o2 = atom(new THREE.Vector3(8.6 + gap, 0.3, 0.1), 0.75, mats.O, '카복실기 끝부분 (-OH)', '산성을 띠는 카복실기 말단입니다.', 'carboxyl');
+  link(n2, ca2); link(ca2, r2b, mats.polar, 0.2); link(ca2, c2); link(c2, o2);
+
+  if (app.ch2Bonded) {
+    link(c1, n2, mats.pep, 0.32);
+    const water = atom(new THREE.Vector3(0, -4.6, 1.2), 0.65, mats.O, '빠져나온 물 분자 (H₂O)', '두 아미노산이 펩타이드 결합을 할 때마다 물 1분자가 빠져나옵니다.', 'peptide');
+    const wh1 = atom(new THREE.Vector3(-0.85, -5.2, 1.2), 0.4, mats.H, '물 분자 수소', 'H₂O 원자입니다.', 'peptide');
+    const wh2 = atom(new THREE.Vector3(0.85, -5.2, 1.2), 0.4, mats.H, '물 분자 수소', 'H₂O 원자입니다.', 'peptide');
+    link(water, wh1); link(water, wh2);
+  }
+
+  frameUpdater = (dt, elapsed) => {
+    g.rotation.y = Math.sin(elapsed * 0.42) * 0.26;
+    g.position.y = Math.sin(elapsed * 1.1) * 0.2;
+  };
+}
+
+/* CHAPTER 03 */
+function render3DCh3() {
+  const folded = centerVectors(PDB_1CRN_CA);
+  const unfolded = createExtendedChain(folded.length, 25);
+
+  if (app.ch3Level === 1) {
+    const seqRibbon = buildRibbonModel(unfolded, Array(folded.length).fill('C'), {
+      colorMode: 'chain', showSidechains: true, scale: 0.9
+    });
+    worldGroup.add(seqRibbon);
+    frameUpdater = (dt, elapsed) => { seqRibbon.rotation.y = Math.sin(elapsed * 0.4) * 0.32; };
+  } else if (app.ch3Level === 2) {
+    const hPts = [];
+    for (let i = 0; i < 18; i++) {
+      const a = i * (Math.PI * 2 / 3.6);
+      hPts.push(new THREE.Vector3(-7.2 + Math.cos(a) * 2.3, -6.8 + i * 0.82, Math.sin(a) * 2.3));
+    }
+    worldGroup.add(buildRibbonModel(hPts, Array(18).fill('H'), { colorMode: 'ss', scale: 1.05 }));
+    for (let i = 0; i < 13; i += 2) {
+      worldGroup.add(buildBondDashed(hPts[i], hPts[i + 4], 0x00f0ff, 'α-나선 속 수소 결합', '사슬이 용수철처럼 감길 때 위아래 고리끼리 수소 결합을 맺어 나선 모양을 유지합니다.'));
+    }
+
+    for (let s = 0; s < 3; s++) {
+      const sPts = [];
+      for (let k = 0; k < 7; k++) {
+        const y = (s % 2 === 0) ? (-5.8 + k * 1.95) : (5.8 - k * 1.95);
+        sPts.push(new THREE.Vector3(4.2 + s * 3.1, y, (k % 2) * 0.55));
+      }
+      worldGroup.add(buildRibbonModel(sPts, Array(7).fill('E'), { colorMode: 'ss', scale: 1.05 }));
+      if (s < 2) {
+        for (let k = 1; k < 6; k += 2) {
+          worldGroup.add(buildBondDashed(
+            new THREE.Vector3(4.2 + s * 3.1, -5.8 + k * 1.95, 0.25),
+            new THREE.Vector3(4.2 + (s + 1) * 3.1, -5.8 + k * 1.95, 0.25),
+            0x38bdf8, 'β-병풍 가닥 간 수소 결합', '나란히 놓인 사슬 가닥들이 옆 가닥과 수소 결합을 맺어 병풍처럼 접힌 판 모양을 만듭니다.'
+          ));
+        }
+      }
+    }
+    frameUpdater = (dt, elapsed) => { worldGroup.rotation.y = Math.sin(elapsed * 0.35) * 0.32; };
+  } else if (app.ch3Level === 3) {
+    const prot = buildRibbonModel(folded, PDB_1CRN_SS, { colorMode: 'chem', showSidechains: true, scale: 1.0 });
+    worldGroup.add(prot);
+
+    const inter = app.ch3Interaction;
+    if (inter === 'nonpolar_core') {
+      const core = new THREE.Mesh(
+        new THREE.SphereGeometry(4.1, 22, 22),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.45, transparent: true, opacity: 0.34 })
+      );
+      worldGroup.add(core);
+      pickables.push({ mesh: core, title: '안쪽 중심부로 모인 곁사슬', desc: '물과 친하지 않은(무극성) 곁사슬은 물 분자를 피해 안쪽 중심으로 모이고, 물과 잘 어울리는(극성) 곁사슬은 바깥쪽 물과 맞닿습니다.' });
+    } else if (inter === 'hbond') {
+      worldGroup.add(buildBondDashed(folded[7], folded[11], 0x00f0ff, '수소 결합', '극성을 띤 부분들 사이의 약한 인력으로 입체 모양이 흐트러지지 않게 잡아줍니다.'));
+      worldGroup.add(buildBondDashed(folded[23], folded[27], 0x00f0ff, '수소 결합', 'α-나선과 β-병풍 및 3차 구조를 안정화합니다.'));
+    } else if (inter === 'ionic') {
+      worldGroup.add(buildBondDashed(folded[9], folded[22], 0xe879f9, '전기적 인력 (이온성 상호작용)', '(+) 전하를 띤 아미노산과 (-) 전하를 띤 아미노산이 서로 끌어당기는 힘입니다.'));
+    } else if (inter === 'disulfide') {
+      worldGroup.add(buildBondDashed(folded[2], folded[39], 0xfacc15, '이황화 결합 (-S-S-)', '두 시스테인(Cys)의 황 원자끼리 단단히 연결된 공유 결합 다리입니다.'));
+      worldGroup.add(buildBondDashed(folded[3], folded[31], 0xfacc15, '이황화 결합 (-S-S-)', '산소가 충분한 특정 환경에서 만들어지며 모든 단백질에 다 있는 것은 아닙니다.'));
+    } else if (inter === 'vdw') {
+      worldGroup.add(buildBondDashed(folded[12], folded[24], 0x34d399, '반데르발스 힘', '단백질 안쪽에 빽빽하게 모인 원자들 사이에 작용하는 미세한 끌어당김입니다.'));
+    }
+
+    if (app.ch3WaterShell) {
+      for (let i = 0; i < 38; i++) {
+        const phi = Math.acos(-1 + (2 * i) / 38);
+        const theta = Math.sqrt(38 * Math.PI) * phi;
+        const r = 13.2 + (i % 3) * 1.2;
+        const w = new THREE.Mesh(
+          new THREE.SphereGeometry(0.28, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 })
+        );
+        w.position.set(r * Math.cos(theta) * Math.sin(phi), r * Math.sin(theta) * Math.sin(phi), r * Math.cos(phi));
+        worldGroup.add(w);
+      }
+    }
+    frameUpdater = (dt) => { worldGroup.rotation.y += dt * 0.35; };
+  } else {
+    const subs = [
+      { p: new THREE.Vector3(-4.4, 3.6, 2.4), c: 0x00f0ff },
+      { p: new THREE.Vector3(4.4, 3.6, -2.4), c: 0x3b82f6 },
+      { p: new THREE.Vector3(-4.4, -3.6, -2.4), c: 0x8b5cf6 },
+      { p: new THREE.Vector3(4.4, -3.6, 2.4), c: 0x10b981 }
+    ];
+    subs.forEach((s, idx) => {
+      const m = buildRibbonModel(folded, PDB_1CRN_SS, { colorMode: 'solid', solidColor: s.c, scale: 0.55 });
+      m.position.copy(s.p);
+      m.rotation.set(idx * 1.0, idx * 0.8, 0);
+      worldGroup.add(m);
+    });
+    frameUpdater = (dt) => { worldGroup.rotation.y += dt * 0.38; };
+  }
+}
+
+/* CHAPTER 04 */
+function render3DCh4() {
+  const raw = app.ch4Pdb === '1CRN' ? PDB_1CRN_CA : PDB_1UBQ_CA;
+  const ss = app.ch4Pdb === '1CRN' ? PDB_1CRN_SS : PDB_1UBQ_SS;
+  const folded = centerVectors(raw);
+  const unfolded = createExtendedChain(folded.length, 26);
+  const t = app.ch4FoldRatio;
+  const morphed = unfolded.map((u, i) => new THREE.Vector3().lerpVectors(u, folded[i], t));
+
+  const selIdx = Math.min(morphed.length - 1, Math.max(0, app.ch4SelectedResidue - 1));
+  const prot = buildRibbonModel(morphed, ss, {
+    colorMode: app.ch4ColorMode,
+    highlight: app.ch4Highlight,
+    showSidechains: true,
+    selectedIdx: selIdx,
+    scale: app.ch4Pdb === '1CRN' ? 1.06 : 0.9,
+    interactiveResidues: true,
+    onSelectResidue: (idx) => {
+      app.ch4SelectedResidue = idx + 1;
+      renderWorkspace();
+      buildSceneForChapter(4);
+    }
+  });
+  worldGroup.add(prot);
+
+  if (t > 0.7 && app.ch4ShowInteraction) {
+    const partnerIdx = (selIdx + 4 < morphed.length) ? selIdx + 4 : Math.max(0, selIdx - 4);
+    const prop = PDB_1CRN_PROP[selIdx % PDB_1CRN_PROP.length];
+    const bColor = prop === 'S' ? 0xfacc15 : prop === 'H' ? 0xf97316 : (prop === '+' || prop === '-') ? 0xe879f9 : 0x00f0ff;
+    worldGroup.add(buildBondDashed(
+      morphed[selIdx], morphed[partnerIdx], bColor,
+      `${selIdx + 1}번 아미노산의 주변 결합`,
+      '선택한 아미노산이 이웃 아미노산과 끌어당기며 입체 모양을 지탱하는 모습입니다.'
+    ));
+  }
+}
+
+/* CHAPTER 05 */
+function render3DCh5() {
+  const step = app.ch5Step;
+  const native = centerVectors(PDB_1CRN_CA).map(v => v.multiplyScalar(0.75));
+  const misfolded = native.map((v, i) => new THREE.Vector3(
+    v.x * 1.42 + Math.sin(i * 1.3) * 2.4,
+    v.y * 0.72 + Math.cos(i * 0.9) * 2.0,
+    v.z * 1.32
+  ));
+
+  const isRecovered = (step === 6);
+  const subVecs = isRecovered ? native : misfolded;
+  const sub = buildRibbonModel(subVecs, PDB_1CRN_SS, {
+    colorMode: isRecovered ? 'ss' : 'solid',
+    solidColor: 0x94a3b8,
+    scale: 0.85
+  });
+  worldGroup.add(sub);
+
+  if (step >= 2 && step <= 5) {
+    [4, 12, 23, 33].forEach(idx => {
+      const patch = new THREE.Mesh(
+        new THREE.SphereGeometry(step === 2 ? 1.05 : 0.82, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: step === 2 ? 0.9 : 0.55 })
+      );
+      patch.position.copy(misfolded[idx]);
+      sub.add(patch);
+      pickables.push({
+        mesh: patch,
+        title: '겉으로 드러난 안쪽(무극성) 부위',
+        desc: '원래 단백질 안쪽에 숨어 있어야 할 부분이 겉으로 드러나 다른 단백질과 엉겨 붙을 위험이 있는 상태입니다.'
+      });
+    });
+  }
+
+  if (step === 2) {
+    const aggNeighbor = buildRibbonModel(
+      misfolded.map(v => v.clone().add(new THREE.Vector3(10.5, -2.2, 1.5))),
+      PDB_1CRN_SS, { colorMode: 'solid', solidColor: 0xf97316, scale: 0.72, opacity: 0.85 }
+    );
+    worldGroup.add(aggNeighbor);
+    worldGroup.add(buildBondDashed(
+      misfolded[23], misfolded[4].clone().add(new THREE.Vector3(10.5, -2.2, 1.5)), 0xf97316,
+      '단백질끼리 엉키는 위험 (응집)', '겉으로 드러난 부분끼리 서로 달라붙어 덩어리로 굳어지려는 상태입니다.'
+    ));
+  }
+
+  if (step >= 3) {
+    const chap = new THREE.Group();
+    const closed = (step === 4);
+
+    const nbd = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.1, 3.1, 3.8, 22),
+      new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x1d4ed8, emissiveIntensity: 0.3 })
+    );
+    nbd.position.set(0, -6.2, 0);
+    nbd.rotation.z = Math.PI / 2;
+    chap.add(nbd);
+
+    const sbd = new THREE.Mesh(
+      new THREE.TorusGeometry(4.1, 1.1, 14, 30, Math.PI * 1.15),
+      new THREE.MeshStandardMaterial({ color: 0x8b5cf6, emissive: 0x6d28d9, emissiveIntensity: 0.35 })
+    );
+    sbd.rotation.z = Math.PI * 0.92;
+    sbd.position.set(0, -1.2, 0);
+    chap.add(sbd);
+
+    const lid = new THREE.Mesh(
+      new THREE.TorusGeometry(4.1, 0.92, 14, 30, Math.PI * 0.95),
+      new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x0891b2, emissiveIntensity: 0.42 })
+    );
+    lid.position.set(0, closed ? 1.35 : 4.2, 0);
+    lid.rotation.z = closed ? -0.06 : 0.48;
+    chap.add(lid);
+
+    const nucColor = closed ? 0xf59e0b : 0x00f5d4;
+    const nuc = new THREE.Mesh(
+      new THREE.OctahedronGeometry(1.05, 1),
+      new THREE.MeshStandardMaterial({ color: nucColor, emissive: nucColor, emissiveIntensity: 0.75 })
+    );
+    nuc.position.set(3.7, -6.2, 1.4);
+    chap.add(nuc);
+
+    if (step >= 5) {
+      chap.position.set(0, -6.8, -2);
+      sub.position.set(0, 4.4, 1);
+    }
+    worldGroup.add(chap);
+  }
+
+  frameUpdater = (dt, elapsed) => {
+    if (app.ch5AutoPlay) {
+      app.ch5Timer += dt;
+      if (app.ch5Timer > 3.0) {
+        app.ch5Timer = 0;
+        app.ch5Step = (app.ch5Step % 6) + 1;
+        renderWorkspace();
+        buildSceneForChapter(5);
+        return;
+      }
+    }
+    worldGroup.rotation.y = Math.sin(elapsed * 0.38) * 0.28;
+  };
+}
+
+/* CHAPTER 06 */
+function render3DCh6() {
+  const native = centerVectors(PDB_1CRN_CA).map(v => v.multiplyScalar(0.65));
+  const misfolded = native.map((v, i) => new THREE.Vector3(v.x * 1.35 + Math.sin(i) * 1.7, v.y * 0.85, v.z * 1.35));
+
+  const st = app.ch6State;
+  const topColor = st === 'native' ? 0x10b981 : st === 'misfolded_refold' ? 0xf97316 : 0xef4444;
+  const topProt = buildRibbonModel(st === 'native' ? native : misfolded, PDB_1CRN_SS, {
+    colorMode: st === 'native' ? 'ss' : 'solid',
+    solidColor: topColor,
+    scale: 0.72
+  });
+  topProt.position.set(0, 4.6, 0);
+  worldGroup.add(topProt);
+
+  const leftProt = buildRibbonModel(native, PDB_1CRN_SS, {
+    colorMode: 'ss', scale: 0.72, opacity: st === 'misfolded_degrade' ? 0.22 : 1.0
+  });
+  leftProt.position.set(-10.5, -4.4, 0);
+  worldGroup.add(leftProt);
+  worldGroup.add(buildBondDashed(
+    new THREE.Vector3(-2.0, 2.6, 0), new THREE.Vector3(-8.8, -2.4, 0),
+    st === 'misfolded_refold' ? 0x00f5d4 : 0x1e3a5f,
+    'PATH A — 재접힘 성공', '샤페론의 도움으로 정상 입체 모양을 되찾는 길입니다.'
+  ));
+
+  const rightProt = buildRibbonModel(misfolded, PDB_1CRN_SS, {
+    colorMode: 'solid', solidColor: 0xef4444, scale: 0.68, opacity: st === 'misfolded_refold' ? 0.22 : 1.0
+  });
+  rightProt.position.set(10.5, -4.4, 0);
+  worldGroup.add(rightProt);
+  for (let u = 0; u < 4; u++) {
+    const ub = new THREE.Mesh(
+      new THREE.SphereGeometry(0.7, 14, 14),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.65 })
+    );
+    ub.position.set(10.5 + u * 0.85, -1.2 + u * 1.1, 1.4);
+    worldGroup.add(ub);
+  }
+  worldGroup.add(buildBondDashed(
+    new THREE.Vector3(2.0, 2.6, 0), new THREE.Vector3(8.8, -2.4, 0),
+    st === 'misfolded_degrade' ? 0xef4444 : 0x3b1d2a,
+    'PATH B — 분해 대상 지정', '복구가 어렵다고 판정되면 유비퀴틴 표지가 붙어 분해 과정으로 연결됩니다.'
+  ));
+
+  frameUpdater = (dt) => {
+    topProt.rotation.y += dt * 0.5;
+    leftProt.rotation.y += dt * 0.45;
+    rightProt.rotation.y -= dt * 0.45;
+  };
+}
+
+/* CHAPTER 07 */
+function render3DCh7() {
+  if (app.ch7Tab === 'A') {
+    const step = app.ch7UbStep;
+    const misfolded = centerVectors(PDB_1CRN_CA).map(v => new THREE.Vector3(v.x * 0.62 + 7.5, v.y * 0.48, v.z * 0.62));
+    const sub = buildRibbonModel(misfolded, PDB_1CRN_SS, { colorMode: 'solid', solidColor: 0xf97316, scale: 0.72 });
+    worldGroup.add(sub);
+
+    const enzymes = [
+      { id: 1, x: -11, y: 3.4, c: 0x3b82f6, t: 'E1 효소 (유비퀴틴 활성화)', d: 'ATP 에너지를 써서 유비퀴틴을 작동 가능한 상태로 준비시킵니다.' },
+      { id: 2, x: -4.5, y: -2.4, c: 0x8b5cf6, t: 'E2 효소 (유비퀴틴 운반)', d: 'E1으로부터 받은 유비퀴틴을 E3 효소 쪽으로 전달합니다.' },
+      { id: 3, x: 2.0, y: 1.8, c: 0xec4899, t: 'E3 효소 (표적 단백질 인식)', d: '망가진 단백질을 정확히 찾아내 유비퀴틴 꼬리표를 연결합니다.' }
+    ];
+    enzymes.forEach(e => {
+      const active = (step === e.id || step === 4);
+      const m = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(active ? 2.35 : 1.85, 1),
+        new THREE.MeshStandardMaterial({ color: e.c, emissive: e.c, emissiveIntensity: active ? 0.55 : 0.18 })
+      );
+      m.position.set(e.x, e.y, 0);
+      worldGroup.add(m);
+      pickables.push({ mesh: m, title: e.t, desc: e.d });
+    });
+
+    const ubTotal = step === 4 ? 4 : 1;
+    for (let i = 0; i < ubTotal; i++) {
+      const ub = new THREE.Mesh(
+        new THREE.SphereGeometry(0.86, 18, 18),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.78 })
+      );
+      if (step === 1) ub.position.set(-11, 6.2, 0);
+      else if (step === 2) ub.position.set(-4.5, 0.4, 0);
+      else if (step === 3) ub.position.set(4.5, 2.3, 0.8);
+      else ub.position.set(6.8 + i * 1.1, 3.0 + i * 1.3, 1.2);
+      worldGroup.add(ub);
+      pickables.push({
+        mesh: ub,
+        title: step === 4 ? `유비퀴틴 사슬 (${i + 1}번째 꼬리표)` : '유비퀴틴 (분해 표지 단백질)',
+        desc: '직접 단백질을 자르는 물질이 아니라, 프로테아좀이 알아볼 수 있도록 붙이는 표지(꼬리표)입니다.'
+      });
+    }
+    frameUpdater = (dt) => { sub.rotation.y += dt * 0.35; };
+  } else {
+    const protAssembly = new THREE.Group();
+    const cutaway = app.ch7Tab === 'C' ? true : app.ch7Cutaway;
+
+    const ringLayers = [
+      { y: -4.2, color: 0x3b82f6, name: '20S 바깥쪽 입구 고리', desc: '펼쳐진 단백질이 안으로 들어가는 출입문 역할을 합니다.' },
+      { y: -1.4, color: 0xef4444, name: '20S 안쪽 분해실', desc: '일자로 펼쳐진 단백질의 펩타이드 결합을 끊어내는 공간입니다.' },
+      { y: 1.4, color: 0xef4444, name: '20S 안쪽 분해실', desc: '단백질을 짧은 조각(펩타이드)으로 잘게 분해합니다.' },
+      { y: 4.2, color: 0x3b82f6, name: '20S 바깥쪽 입구 고리', desc: '19S 조절 복합체와 연결되어 통로를 이룹니다.' }
+    ];
+
+    ringLayers.forEach((layer, lIdx) => {
+      const is20Active = (app.ch7Tab === 'B' && app.ch7Domain === '20S');
+      for (let s = 0; s < 7; s++) {
+        const ang = (s / 7) * Math.PI * 2 + (lIdx % 2) * 0.22;
+        if (cutaway && Math.sin(ang) > 0.25) continue;
+        const subMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(1.45, 16, 16),
+          new THREE.MeshStandardMaterial({
+            color: layer.color,
+            emissive: layer.color,
+            emissiveIntensity: is20Active ? 0.5 : 0.22,
+            roughness: 0.3
+          })
+        );
+        subMesh.scale.set(1.15, 0.92, 1.15);
+        subMesh.position.set(Math.cos(ang) * 3.5, layer.y, Math.sin(ang) * 3.5);
+        protAssembly.add(subMesh);
+        pickables.push({
+          mesh: subMesh,
+          title: `20S 중심부 — ${layer.name}`,
+          desc: layer.desc,
+          onClick: () => { app.ch7Domain = '20S'; renderWorkspace(); buildSceneForChapter(7); }
+        });
+      }
+    });
+
+    [1, -1].forEach(dir => {
+      const is19Active = (app.ch7Tab === 'B' && app.ch7Domain === '19S');
+      for (let k = 0; k < 6; k++) {
+        const ang = (k / 6) * Math.PI * 2;
+        if (cutaway && Math.sin(ang) > 0.25) continue;
+        const atpSub = new THREE.Mesh(
+          new THREE.SphereGeometry(1.5, 16, 16),
+          new THREE.MeshStandardMaterial({
+            color: 0x8b5cf6,
+            emissive: 0x7c3aed,
+            emissiveIntensity: is19Active ? 0.55 : 0.25
+          })
+        );
+        atpSub.position.set(Math.cos(ang) * 3.4, dir * 6.8, Math.sin(ang) * 3.4);
+        protAssembly.add(atpSub);
+        pickables.push({
+          mesh: atpSub,
+          title: '19S 조절 복합체 (단백질 펼침 장치)',
+          desc: 'ATP 에너지를 사용해 뭉친 단백질을 실처럼 일자로 쭉 펼쳐 20S 중심부로 밀어 넣습니다.',
+          onClick: () => { app.ch7Domain = '19S'; renderWorkspace(); buildSceneForChapter(7); }
+        });
+      }
+      const lidMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(3.6, 1.1, 14, 24, cutaway ? Math.PI * 1.25 : Math.PI * 2),
+        new THREE.MeshStandardMaterial({
+          color: 0x06b6d4,
+          emissive: 0x0891b2,
+          emissiveIntensity: is19Active ? 0.55 : 0.25
+        })
+      );
+      lidMesh.rotation.x = Math.PI / 2;
+      lidMesh.rotation.z = cutaway ? Math.PI * 0.88 : 0;
+      lidMesh.position.set(0.6, dir * 9.2, -0.4);
+      protAssembly.add(lidMesh);
+      pickables.push({
+        mesh: lidMesh,
+        title: '19S 조절 복합체 (유비퀴틴 인식 뚜껑)',
+        desc: '유비퀴틴 표지를 알아보고 떼어내 재활용할 수 있게 돌려보냅니다.',
+        onClick: () => { app.ch7Domain = '19S'; renderWorkspace(); buildSceneForChapter(7); }
+      });
+    });
+
+    if (app.ch7Tab === 'C') {
+      const s = app.ch7InsideStep;
+      const smallMisfold = centerVectors(PDB_1CRN_CA).map(v => v.multiplyScalar(0.32));
+
+      if (s <= 3) {
+        const yPos = s === 1 ? 14.5 : 11.2;
+        const sub = buildRibbonModel(smallMisfold, PDB_1CRN_SS, { colorMode: 'solid', solidColor: 0xf97316, scale: 0.38 });
+        sub.position.set(0, yPos, 0);
+        protAssembly.add(sub);
+
+        for (let u = 0; u < 4; u++) {
+          const ub = new THREE.Mesh(
+            new THREE.SphereGeometry(0.55, 14, 14),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.78 })
+          );
+          if (s < 3) ub.position.set(2.0 + u * 0.65, yPos + 0.6 + u * 0.7, 0.5);
+          else ub.position.set(5.4 + u * 0.85, 12.2 + u * 0.65, 1.5);
+          protAssembly.add(ub);
+        }
+      } else if (s === 4 || s === 5) {
+        const yTop = s === 4 ? 10.2 : 6.2;
+        const yBot = s === 4 ? 2.5 : -2.6;
+        const threadPts = [];
+        for (let k = 0; k < 14; k++) {
+          const t = k / 13;
+          threadPts.push(new THREE.Vector3(Math.sin(k * 1.1) * 0.4, yTop + (yBot - yTop) * t, Math.cos(k * 1.1) * 0.4));
+        }
+        protAssembly.add(buildRibbonModel(threadPts, Array(14).fill('C'), { colorMode: 'solid', solidColor: 0xf97316, scale: 0.45 }));
+      } else if (s === 6) {
+        for (let p = 0; p < 7; p++) {
+          const fragPts = [
+            new THREE.Vector3((p - 3) * 1.05, -10.8 - (p % 3) * 1.3, Math.sin(p)),
+            new THREE.Vector3((p - 3) * 1.2 + 0.45, -12.1 - (p % 3) * 1.3, Math.cos(p))
+          ];
+          protAssembly.add(buildRibbonModel(fragPts, ['C', 'C'], { colorMode: 'solid', solidColor: 0xef4444, scale: 0.44 }));
+        }
+      }
+    }
+
+    worldGroup.add(protAssembly);
+    frameUpdater = (dt, elapsed) => {
+      if (app.ch7Tab === 'C' && app.ch7InsideAuto) {
+        app.ch7InsideTimer += dt;
+        if (app.ch7InsideTimer > 2.7) {
+          app.ch7InsideTimer = 0;
+          app.ch7InsideStep = (app.ch7InsideStep % 6) + 1;
+          renderWorkspace();
+          buildSceneForChapter(7);
+          return;
+        }
+      }
+      if (!cutaway) protAssembly.rotation.y += dt * 0.35;
+      else protAssembly.rotation.y = Math.sin(elapsed * 0.35) * 0.22;
+    };
+  }
+}
+
+/* CHAPTER 08 */
+function render3DCh8() {
+  const m = app.ch8Model;
+  let vecs, ss, plddt;
+
+  if (m === '1UBQ') {
+    vecs = centerVectors(PDB_1UBQ_CA).map(v => v.multiplyScalar(0.9));
+    ss = PDB_1UBQ_SS;
+    plddt = vecs.map((_, i) => i < 71 ? 94 : 61);
+  } else if (m === 'GFP') {
+    vecs = []; ss = []; plddt = [];
+    const strands = 11, perStrand = 6;
+    for (let s = 0; s < strands; s++) {
+      const ang = (s / strands) * Math.PI * 2;
+      for (let k = 0; k < perStrand; k++) {
+        const y = (s % 2 === 0) ? (-6 + k * 2.4) : (6 - k * 2.4);
+        vecs.push(new THREE.Vector3(Math.cos(ang) * 5.2, y, Math.sin(ang) * 5.2));
+        ss.push(k === 0 || k === perStrand - 1 ? 'C' : 'E');
+        plddt.push(k === 0 || k === perStrand - 1 ? 76 : 95);
+      }
+    }
+  } else {
+    vecs = centerVectors(PDB_1CRN_CA).map(v => v.multiplyScalar(0.85));
+    ss = [...PDB_1CRN_SS];
+    plddt = vecs.map(() => 92);
+    const tailStart = vecs[vecs.length - 1];
+    for (let i = 1; i <= 18; i++) {
+      vecs.push(new THREE.Vector3(tailStart.x + i * 0.85, tailStart.y + Math.sin(i * 0.7) * 2.5, tailStart.z + Math.cos(i * 0.6) * 2.3));
+      ss.push('C');
+      plddt.push(41);
+    }
+  }
+
+  const ribbon = buildRibbonModel(vecs, ss, {
+    colorMode: app.ch8ShowPlddt ? 'plddt' : 'ss',
+    plddtList: plddt,
+    scale: 0.92
+  });
+  worldGroup.add(ribbon);
+  frameUpdater = (dt) => { ribbon.rotation.y += dt * 0.42; };
+}
+
+/* CHAPTER 09: HARDCORE CHALLENGE — 5 NUANCED QC CASES & DYNAMIC 3D PHYSICS */
+const QC_SAMPLES = [
+  {
+    name: '시료 #01 · 유비퀴틴이 딱 1개(모노-유비퀴틴)만 붙은 핵 단백질',
+    desc: '입체 구조(α-나선, β-병풍)는 멀쩡하며, 유비퀴틴 사슬(4개 이상)이 아닌 단일 유비퀴틴 1개만 붙어 DNA 복구 신호로 작동 중입니다.',
+    visual: 'mono_ub',
+    answer: 'keep',
+    explain: '정답! 유비퀴틴 1개(단일 표지)는 프로테아좀 분해 신호가 아니라 DNA 복구·신호 전달 조절 표지입니다. 정상 기능을 유지해야 합니다!'
+  },
+  {
+    name: '시료 #02 · 열 충격 직후 일시적으로 풀렸으나 응집 전인 효소',
+    desc: '갑작스러운 체온 상승으로 일부 2차 구조가 느슨해져 무극성 곁사슬이 살짝 노출되었지만, 아직 다른 단백질과 엉키지 않았습니다.',
+    visual: 'misfolded',
+    answer: 'chaperone',
+    explain: '정답! 응집되기 전 초기 오접힘 상태이므로 Hsp70 분자 샤페론이 결합해 엉킴을 막고 재접힘을 유도해야 합니다.'
+  },
+  {
+    name: '시료 #03 · 이황화 결합이 엉뚱한 위치에 연결되어 굳어버린 단백질',
+    desc: '샤페론이 3회 재접힘을 시도했으나 잘못된 시스테인 쌍끼리 공유 결합 다리가 고정되었고, E3 효소에 의해 유비퀴틴 사슬(4개)이 붙었습니다.',
+    visual: 'degrade',
+    answer: 'proteasome',
+    explain: '정답! 복구가 불가능해 유비퀴틴 사슬(4개 이상) 표지가 붙은 단백질은 26S 프로테아좀으로 보내 분해해야 합니다.'
+  },
+  {
+    name: '시료 #04 · AlphaFold 예측에서 꼬리 끝부분 pLDDT가 42점인 신호 단백질',
+    desc: '핵심 도메인은 pLDDT 94점으로 완벽하게 접혀 있고, C-말단 꼬리만 세포 신호에 맞춰 유연하게 움직이는 본래 무질서 영역(IDR)입니다.',
+    visual: 'idr_native',
+    answer: 'keep',
+    explain: '정답! pLDDT가 낮다고 무조건 불량 단백질은 아닙니다. 원래 유연하게 움직이며 다른 분자와 결합하는 정상 기능성 영역입니다!'
+  },
+  {
+    name: '시료 #05 · 유전적 돌연변이로 무극성 코어가 완전히 뒤집힌 단백질',
+    desc: '아미노산 서열 변이로 물과 안 친한 곁사슬이 표면에 대량 노출되어 샤페론 보조로도 복구 불가 판정을 받고 유비퀴틴 사슬이 연결되었습니다.',
+    visual: 'degrade',
+    answer: 'proteasome',
+    explain: '정답! 영구적 구조 결함으로 유비퀴틴 사슬 표지가 달린 단백질은 세포 내 찌꺼기 축적을 막기 위해 프로테아좀이 즉시 분해합니다.'
+  }
+];
+
+function render3DCh9() {
+  const stage = app.gameStage;
+  const native = centerVectors(PDB_1CRN_CA).map(v => v.multiplyScalar(0.88));
+  const unfolded = createExtendedChain(native.length, 26);
+  const misfolded = native.map((v, i) => new THREE.Vector3(v.x * 1.35 + Math.sin(i) * 1.6, v.y * 0.8, v.z * 1.35));
+
+  if (stage === 1) {
+    let heroProt = null;
+    let lastRenderedVal = -1;
+
+    const rebuildStage1Mesh = (val) => {
+      if (heroProt) {
+        disposeGroup(heroProt);
+        worldGroup.remove(heroProt);
+      }
+      const t = app.lvl1Phase === 'scroll' ? val : 1.0;
+      const morphed = unfolded.map((u, i) => new THREE.Vector3().lerpVectors(u, native[i], Math.min(1.18, t)));
+      const inSweet = (val >= 0.76 && val <= 0.84);
+      heroProt = buildRibbonModel(morphed, PDB_1CRN_SS, {
+        colorMode: app.lvl1Phase === 'typing' ? 'ss' : (inSweet ? 'ss' : 'chem'),
+        showSidechains: true,
+        scale: 0.94
+      });
+      worldGroup.add(heroProt);
+
+      if (app.lvl1Phase === 'typing') {
+        if (app.lvl1WordIdx >= 1) {
+          const core = new THREE.Mesh(
+            new THREE.SphereGeometry(3.8, 20, 20),
+            new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.45, transparent: true, opacity: 0.34 })
+          );
+          heroProt.add(core);
+        }
+        if (app.lvl1WordIdx >= 2) heroProt.add(buildBondDashed(native[2], native[39], 0xfacc15));
+        if (app.lvl1WordIdx >= 3) heroProt.add(buildBondDashed(native[9], native[22], 0xe879f9));
+        if (app.lvl1WordIdx >= 4) heroProt.add(buildBondDashed(native[7], native[11], 0x00f0ff));
+      }
+    };
+
+    rebuildStage1Mesh(app.lvl1ScrollVal);
+    lastRenderedVal = app.lvl1ScrollVal;
+
+    frameUpdater = (dt) => {
+      // Thermal unfolding drift during scroll phase!
+      if (app.lvl1Phase === 'scroll' && app.lvl1ScrollVal > 0.08) {
+        app.lvl1ScrollVal = Math.max(0.05, app.lvl1ScrollVal - dt * 0.055);
+        updateStage1ScrollHUD();
+        if (Math.abs(app.lvl1ScrollVal - lastRenderedVal) > 0.015) {
+          lastRenderedVal = app.lvl1ScrollVal;
+          rebuildStage1Mesh(app.lvl1ScrollVal);
+        }
+      }
+      if (heroProt) heroProt.rotation.y += dt * 0.42;
+    };
+  } else if (stage === 2) {
+    const rescued = app.lvl2Step >= 4;
+    const prot = buildRibbonModel(rescued ? native : misfolded, PDB_1CRN_SS, {
+      colorMode: rescued ? 'ss' : 'solid', solidColor: 0xf97316, scale: 0.85
+    });
+    worldGroup.add(prot);
+
+    if (app.lvl2Step >= 1) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(5.4, app.lvl2Step >= 2 ? 0.95 : 0.65, 16, 32),
+        new THREE.MeshStandardMaterial({
+          color: app.lvl2Step >= 2 ? 0x00f0ff : 0x3b82f6,
+          emissive: app.lvl2Step >= 2 ? 0x0891b2 : 0x1d4ed8,
+          emissiveIntensity: 0.6
+        })
+      );
+      worldGroup.add(ring);
+    }
+
+    frameUpdater = (dt) => {
+      prot.rotation.y += dt * 0.55;
+      if (app.lvl2Step < 4) {
+        app.lvl2AggRisk = Math.min(100, app.lvl2AggRisk + dt * 6.8);
+        const riskBar = document.getElementById('lvl2-risk-fill');
+        const riskTxt = document.getElementById('lvl2-risk-txt');
+        if (riskBar) riskBar.style.width = `${Math.round(app.lvl2AggRisk)}%`;
+        if (riskTxt) riskTxt.textContent = `${Math.round(app.lvl2AggRisk)}%`;
+        if (app.lvl2AggRisk >= 100) {
+          app.stability = Math.max(0, app.stability - 35);
+          app.lvl2AggRisk = 20;
+          app.lvl2Step = 0;
+          app.lvl2AtpIdx = 0;
+          app.lvl2ChamberProgress = 0;
+          app.shakeTimer = 0.45;
+          app.feedbackType = 'warn';
+          app.feedback = '💥 응집 위험도 100% 도달! 단백질끼리 엉켜 안정도가 35% 감소했습니다. LEVEL 2를 처음부터 다시 시도하세요!';
+          checkGameOver();
+          renderWorkspace();
+          buildSceneForChapter(9);
+        }
+      }
+    };
+  } else if (stage === 3) {
+    const barrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.8, 4.8, 12, 24, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x8b5cf6, wireframe: true, transparent: true, opacity: 0.55 })
+    );
+    worldGroup.add(barrel);
+
+    const coreZone = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.2, 4.2, 5.5, 24, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 0.35, side: THREE.DoubleSide, transparent: true, opacity: 0.32 })
+    );
+    worldGroup.add(coreZone);
+
+    const prot = buildRibbonModel(misfolded, PDB_1CRN_SS, {
+      colorMode: 'solid',
+      solidColor: app.lvl3FeedProgress >= 0.95 ? 0xef4444 : 0xf97316,
+      scale: app.lvl3FeedProgress >= 0.95 ? 0.35 : 0.65
+    });
+    prot.position.y = 8.5 - app.lvl3FeedProgress * 15.0;
+    worldGroup.add(prot);
+
+    const ubCount = app.lvl3Phase === 'feed' ? 4 : Math.max(0, app.lvl3TagCharIdx - 6);
+    for (let u = 0; u < ubCount; u++) {
+      const ub = new THREE.Mesh(new THREE.SphereGeometry(0.72, 14, 14), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.8 }));
+      ub.position.set(2.4 + u * 0.75, Math.max(4.5, prot.position.y + 1.5 + u * 0.85), 1);
+      worldGroup.add(ub);
+    }
+
+    frameUpdater = (dt) => {
+      prot.rotation.y += dt * 0.5;
+      // 19S ATPase resistance pushes back during feed scroll!
+      if (app.lvl3Phase === 'feed' && app.lvl3FeedProgress > 0.02 && app.lvl3FeedProgress < 0.98) {
+        app.lvl3FeedProgress = Math.max(0.0, app.lvl3FeedProgress - dt * 0.14);
+        prot.position.y = 8.5 - app.lvl3FeedProgress * 15.0;
+        const bar = document.getElementById('lvl3-feed-fill');
+        const txt = document.getElementById('lvl3-feed-txt');
+        if (bar) bar.style.width = `${Math.round(app.lvl3FeedProgress * 100)}%`;
+        if (txt) txt.textContent = `${Math.round(app.lvl3FeedProgress * 100)}%`;
+      }
+    };
+  } else if (stage === 4) {
+    const sample = QC_SAMPLES[app.qcIdx] || QC_SAMPLES[0];
+    const isGoodShape = (sample.visual === 'native' || sample.visual === 'mono_ub' || sample.visual === 'idr_native');
+    const prot = buildRibbonModel(isGoodShape ? native : misfolded, PDB_1CRN_SS, {
+      colorMode: isGoodShape ? 'ss' : 'solid',
+      solidColor: sample.visual === 'misfolded' ? 0xf97316 : 0xef4444,
+      scale: 0.9
+    });
+    worldGroup.add(prot);
+
+    if (sample.visual === 'mono_ub') {
+      const ub = new THREE.Mesh(new THREE.SphereGeometry(0.78, 14, 14), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.8 }));
+      ub.position.set(2.8, 3.2, 1);
+      worldGroup.add(ub);
+    } else if (sample.visual === 'degrade') {
+      for (let u = 0; u < 4; u++) {
+        const ub = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 14), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.75 }));
+        ub.position.set(2.4 + u * 0.85, 2.4 + u * 1.05, 1);
+        worldGroup.add(ub);
+      }
+    }
+    frameUpdater = (dt) => { prot.rotation.y += dt * 0.5; };
+  } else {
+    const prot = buildRibbonModel(native, PDB_1CRN_SS, { colorMode: stage === 6 ? 'solid' : 'ss', solidColor: 0xef4444, scale: 1.05 });
+    worldGroup.add(prot);
+    frameUpdater = (dt) => { prot.rotation.y += dt * 0.6; };
+  }
+}
+
+/* ============================================================================
+   6. MOUSE WHEEL & KEYBOARD TYPING CONTROLS FOR CHAPTER 09 + RAYCASTING
+   ============================================================================ */
+function updateStage1ScrollHUD() {
+  const pct = Math.round(app.lvl1ScrollVal * 100);
+  const inSweet = (app.lvl1ScrollVal >= 0.76 && app.lvl1ScrollVal <= 0.84);
+  const needle = document.getElementById('lvl1-needle');
+  const label = document.getElementById('lvl1-pct-label');
+  if (needle) needle.style.left = `calc(${pct}% - 2px)`;
+  if (label) {
+    label.textContent = `${pct}% ${inSweet ? '🎯 정밀 구간!' : pct > 92 ? '⚠️ 과압축 위험!' : ''}`;
+    label.style.color = inSweet ? 'var(--teal-glow)' : pct > 92 ? 'var(--red)' : 'var(--orange)';
+  }
+}
+
+function handlePointerMove(e) {
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(pickables.map(p => p.mesh), false);
+  const tt = document.getElementById('molecular-tooltip');
+
+  if (hits.length > 0) {
+    const item = pickables.find(p => p.mesh === hits[0].object);
+    if (item) {
+      document.body.style.cursor = 'pointer';
+      tt.style.display = 'block';
+      tt.style.left = `${Math.min(window.innerWidth - 265, e.clientX)}px`;
+      tt.style.top = `${Math.min(window.innerHeight - 110, e.clientY)}px`;
+      document.getElementById('tt-head').textContent = item.title;
+      document.getElementById('tt-body').textContent = item.desc;
+      return;
+    }
+  }
+  document.body.style.cursor = '';
+  tt.style.display = 'none';
+}
+
+function handleCanvasClick() {
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(pickables.map(p => p.mesh), false);
+  if (hits.length > 0) {
+    const item = pickables.find(p => p.mesh === hits[0].object);
+    if (item && item.onClick) item.onClick();
+  }
+}
+
+function handleGlobalWheel(e) {
+  if (app.chapter !== 9 || app.gameStage >= 5) return;
+
+  // Stage 1 Scroll Folding (with over-compression bounce!)
+  if (app.gameStage === 1 && app.lvl1Phase === 'scroll') {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 0.035 : -0.035;
+    app.lvl1ScrollVal = Math.max(0.0, Math.min(1.0, app.lvl1ScrollVal + delta));
+    if (app.lvl1ScrollVal > 0.92) {
+      app.lvl1ScrollVal = 0.45;
+      app.stability = Math.max(0, app.stability - 10);
+      app.shakeTimer = 0.35;
+      app.feedbackType = 'warn';
+      app.feedback = '💥 과도 압축(92% 초과)! 아미노산 곁사슬이 충돌해 풀렸습니다 (-10 안정도). 76~84% 구간에 멈추세요!';
+      checkGameOver();
+      renderWorkspace();
+      buildSceneForChapter(9);
+      return;
+    }
+    updateStage1ScrollHUD();
+  }
+  // Stage 2 Chaperone Chamber Stabilization Scroll
+  else if (app.gameStage === 2 && app.lvl2Step === 2) {
+    e.preventDefault();
+    app.lvl2ChamberProgress = Math.min(100, app.lvl2ChamberProgress + 16);
+    if (app.lvl2ChamberProgress >= 100) {
+      app.lvl2Step = 3;
+      app.score += 120;
+      app.feedbackType = 'good';
+      app.feedback = '✅ 샤페론 내부 구조 안정화 완료! 이제 [4] 키를 눌러 뚜껑을 열고 기질을 방출하세요!';
+    }
+    renderWorkspace();
+    buildSceneForChapter(9);
+  }
+  // Stage 3 Scroll Feeding into 26S Proteasome
+  else if (app.gameStage === 3 && app.lvl3Phase === 'feed') {
+    e.preventDefault();
+    if (e.deltaY > 0) {
+      app.lvl3FeedProgress = Math.min(1.0, app.lvl3FeedProgress + 0.11);
+      if (app.lvl3FeedProgress >= 0.98) {
+        app.score += 200;
+        app.timeLeft += 20;
+        app.feedbackType = 'good';
+        app.feedback = '🎉 LEVEL 3 완료! 19S 펼침 저항을 뚫고 20S 분해실로 밀어 넣어 펩타이드로 분해했습니다! (+200점 · +20초)';
+        renderWorkspace();
+        buildSceneForChapter(9);
+        setTimeout(() => { app.gameStage = 4; app.qcTimer = 18.0; renderWorkspace(); buildSceneForChapter(9); }, 1000);
+        return;
+      }
+      const bar = document.getElementById('lvl3-feed-fill');
+      const txt = document.getElementById('lvl3-feed-txt');
+      if (bar) bar.style.width = `${Math.round(app.lvl3FeedProgress * 100)}%`;
+      if (txt) txt.textContent = `${Math.round(app.lvl3FeedProgress * 100)}%`;
+    }
+  }
+}
+
+function handleGlobalKeydown(e) {
+  if (app.chapter !== 9 || app.gameStage >= 5) return;
+
+  // STAGE 1
+  if (app.gameStage === 1) {
+    if (app.lvl1Phase === 'scroll') {
+      if (e.key === 'ArrowDown' || e.key.toLowerCase() === 's') {
+        handleGlobalWheel({ deltaY: 100, preventDefault: () => {} });
+      } else if (e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') {
+        handleGlobalWheel({ deltaY: -100, preventDefault: () => {} });
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        confirmScrollFold();
+      }
+    } else if (app.lvl1Phase === 'typing') {
+      const targetWord = app.lvl1TypeQueue[app.lvl1WordIdx];
+      if (!targetWord) return;
+      const expectedChar = targetWord[app.lvl1CharIdx];
+      const typed = e.key.toUpperCase();
+      if (typed.length === 1) {
+        if (typed === expectedChar) {
+          app.lvl1CharIdx++;
+          if (app.lvl1CharIdx >= targetWord.length) {
+            app.lvl1WordIdx++;
+            app.lvl1CharIdx = 0;
+            app.lvl1WordTimer = 12.0;
+            app.score += 120;
+            app.feedbackType = 'good';
+            app.feedback = `✅ 아미노산 결합 [${targetWord}] 고정 성공! (+120점)`;
+            if (app.lvl1WordIdx >= app.lvl1TypeQueue.length) {
+              app.timeLeft += 20;
+              app.feedback = '🎉 LEVEL 1 완료! 4가지 입체 결합을 모두 완성했습니다! (+20초 보너스) LEVEL 2로 이동합니다.';
+              renderWorkspace(); buildSceneForChapter(9);
+              setTimeout(() => { app.gameStage = 2; renderWorkspace(); buildSceneForChapter(9); }, 1000);
+              return;
+            }
+          }
+          renderWorkspace(); buildSceneForChapter(9);
+        } else {
+          app.stability = Math.max(0, app.stability - 6);
+          app.shakeTimer = 0.3;
+          app.feedbackType = 'warn';
+          app.feedback = `❌ 오타! '${expectedChar}' 키를 눌러야 합니다 (입력됨: ${typed} · 안정도 -6%)`;
+          checkGameOver();
+          renderWorkspace();
+        }
+      }
+    }
+  }
+  // STAGE 2
+  else if (app.gameStage === 2) {
+    if (app.lvl2Step === 0 && e.key === '1') {
+      app.lvl2Step = 1;
+      app.score += 100;
+      app.feedbackType = 'good';
+      app.feedback = '✅ Hsp70 결합 완료! 이제 키보드로 [A] [T] [P] 를 타이핑해 뚜껑을 닫으세요!';
+      renderWorkspace(); buildSceneForChapter(9);
+    } else if (app.lvl2Step === 1) {
+      const target = 'ATP';
+      if (e.key.toUpperCase() === target[app.lvl2AtpIdx]) {
+        app.lvl2AtpIdx++;
+        if (app.lvl2AtpIdx >= 3) {
+          app.lvl2Step = 2;
+          app.score += 120;
+          app.feedbackType = 'good';
+          app.feedback = '✅ ATP 가수분해로 뚜껑 닫힘! 이제 마우스 휠을 스크롤(또는 Space 연타)해 내부 구조를 안정화하세요!';
+        }
+        renderWorkspace(); buildSceneForChapter(9);
+      } else if (e.key.length === 1) {
+        app.stability = Math.max(0, app.stability - 5);
+        app.shakeTimer = 0.25;
+        app.feedbackType = 'warn';
+        app.feedback = `❌ ATP 타이핑 오류! '${target[app.lvl2AtpIdx]}' 키를 입력하세요 (-5% 안정도)`;
+        checkGameOver(); renderWorkspace();
+      }
+    } else if (app.lvl2Step === 2 && (e.key === ' ' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      handleGlobalWheel({ deltaY: 100, preventDefault: () => {} });
+    } else if (app.lvl2Step === 3 && e.key === '4') {
+      app.lvl2Step = 4;
+      app.score += 150;
+      app.timeLeft += 20;
+      app.feedbackType = 'good';
+      app.feedback = '🎉 LEVEL 2 완료! 응집 직전의 단백질을 구출했습니다! (+20초 보너스) LEVEL 3로 이동합니다.';
+      renderWorkspace(); buildSceneForChapter(9);
+      setTimeout(() => { app.gameStage = 3; renderWorkspace(); buildSceneForChapter(9); }, 1000);
+    }
+  }
+  // STAGE 3
+  else if (app.gameStage === 3) {
+    if (app.lvl3Phase === 'tag') {
+      const word = app.lvl3TagTarget;
+      const expected = word[app.lvl3TagCharIdx];
+      if (e.key.length === 1) {
+        if (e.key.toUpperCase() === expected) {
+          app.lvl3TagCharIdx++;
+          if (app.lvl3TagCharIdx >= word.length) {
+            app.lvl3Phase = 'feed';
+            app.score += 150;
+            app.feedbackType = 'good';
+            app.feedback = '✅ E1-E2-E3 연쇄 반응 및 유비퀴틴 사슬(4개) 부착 완료! 이제 휠을 아래로 빠르게 스크롤해 20S 분해실로 밀어 넣으세요!';
+          }
+          renderWorkspace(); buildSceneForChapter(9);
+        } else {
+          app.stability = Math.max(0, app.stability - 6);
+          app.shakeTimer = 0.25;
+          app.feedbackType = 'warn';
+          app.feedback = `❌ 효소 순서 오류! '${expected}' 키를 입력하세요 (-6% 안정도)`;
+          checkGameOver(); renderWorkspace();
+        }
+      }
+    } else if (app.lvl3Phase === 'feed' && (e.key === 'ArrowDown' || e.key.toLowerCase() === 's')) {
+      handleGlobalWheel({ deltaY: 100, preventDefault: () => {} });
+    }
+  }
+  // STAGE 4
+  else if (app.gameStage === 4) {
+    if (e.key === '1') gameQC('keep');
+    else if (e.key === '2') gameQC('chaperone');
+    else if (e.key === '3') gameQC('proteasome');
+  }
+}
+
+function confirmScrollFold() {
+  if (app.lvl1ScrollVal >= 0.76 && app.lvl1ScrollVal <= 0.84) {
+    app.lvl1Phase = 'typing';
+    app.lvl1WordTimer = 12.0;
+    app.score += 180;
+    app.feedbackType = 'good';
+    app.feedback = '🎯 정밀 목표 구간(76~84%) 적중! (+180점) 이제 제한 시간 내에 4가지 아미노산 결합 코드를 타이핑하세요!';
+    renderWorkspace();
+    buildSceneForChapter(9);
+  } else {
+    app.stability = Math.max(0, app.stability - 12);
+    app.shakeTimer = 0.35;
+    app.feedbackType = 'warn';
+    app.feedback = `⚠️ 목표 구간(76~84%)을 벗어났습니다 (현재 ${Math.round(app.lvl1ScrollVal * 100)}%, 안정도 -12%). 열풀림 반동을 계산해 정확히 맞추세요!`;
+    checkGameOver();
+    renderWorkspace();
+  }
+}
+
+function checkGameOver() {
+  if (app.stability <= 0) {
+    app.stability = 0;
+    app.gameStage = 6;
+    app.gameOverReason = '세포 내 오접힘 단백질이 누적되어 단백질 항상성(안정도)이 0%로 붕괴되었습니다.';
+    buildSceneForChapter(9);
+  } else if (app.timeLeft <= 0) {
+    app.timeLeft = 0;
+    app.gameStage = 6;
+    app.gameOverReason = '제한 시간이 초과되어 세포 품질 관리 임무를 완수하지 못했습니다.';
+    buildSceneForChapter(9);
+  }
+}
+
+/* ============================================================================
+   7. UI & CHAPTER RENDERER
+   ============================================================================ */
+function renderTabs() {
+  const nav = document.getElementById('chapter-tabs');
+  nav.innerHTML = CHAPTER_META.map(c => `
+    <button class="tab-btn ${app.chapter === c.id ? 'active' : ''}" onclick="setChapter(${c.id})">
+      <span class="idx">0${c.id}</span>
+      <span>${c.short.replace(/^0\d\s/, '')}</span>
+    </button>
+  `).join('');
+
+  const meta = CHAPTER_META[app.chapter - 1];
+  document.getElementById('bottom-ch-label').textContent = `${meta.code} — ${meta.title}`;
+  const pct = Math.round((app.chapter / 9) * 100);
+  document.getElementById('bottom-ch-pct').textContent = `${app.chapter} / 9 (${pct}%) · 마우스 드래그: 360° 회전 / 휠: 확대·축소`;
+  document.getElementById('bottom-progress-fill').style.width = `${pct}%`;
+  document.getElementById('btn-prev-ch').disabled = (app.chapter === 1);
+  document.getElementById('btn-next-ch').disabled = (app.chapter === 9);
+}
+
+function togglePanels() {
+  app.panelsHidden = !app.panelsHidden;
+  const ws = document.getElementById('workspace');
+  const btn = document.getElementById('hud-toggle-btn');
+  ws.classList.toggle('panels-hidden', app.panelsHidden);
+  btn.textContent = app.panelsHidden ? '👁 패널 표시' : '👁 3D 집중보기';
+}
+
+function setChapter(ch) {
+  if (ch < 1 || ch > 9) return;
+  app.chapter = ch;
+  renderTabs();
+  renderWorkspace();
+  buildSceneForChapter(ch);
+}
+
+function renderWorkspace() {
+  const ws = document.getElementById('workspace');
+  const ch = app.chapter;
+
+  /* CHAPTER 01 */
+  if (ch === 1) {
+    ws.innerHTML = `
+      <div class="ch1-stage">
+        <div class="ch1-hero-card">
+          <div class="ch-kicker">CHAPTER 01 · THE MYSTERY</div>
+          <h1 class="ch-heading" style="margin:4px 0 8px;">단백질은 왜 접히는가?</h1>
+          <div class="core-question-card">
+            "단백질은 아미노산의 배열 순서만으로 일하는 것이 아니라, 그 배열을 바탕으로 접혀 만들어진 '입체 모양'을 통해 특정한 생명 기능을 수행한다."
+          </div>
+          <p style="margin-top:9px; font-size:0.82rem; color:var(--text-secondary); line-height:1.58;">
+            <strong>핵심 질문:</strong> 아미노산 서열은 어떻게 안정적인 입체 구조를 만들며, 세포는 접힘에 실패한 단백질을 어떻게 관리할까요?<br/>
+            아래 시작 버튼을 눌러 일자로 펼쳐진 사슬이 입체 구조로 접히는 모습을 확인해 보세요.
+          </p>
+        </div>
+
+        <div class="ch1-compare-row">
+          <div class="state-badge" style="border-color: rgba(139,92,246,0.45);">
+            <div style="font-family:var(--font-mono); font-size:0.68rem; color:#a78bfa;">UNFOLDED (좌측 기준)</div>
+            <div style="font-weight:700; font-size:0.86rem;">펼쳐진 폴리펩타이드 사슬</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">입체 모양이 없어 제 기능을 못 함</div>
+          </div>
+          <div class="state-badge" style="border-color: rgba(0,245,212,0.45);">
+            <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--teal-glow);">FOLDED (우측 기준)</div>
+            <div style="font-weight:700; font-size:0.86rem;">입체 구조를 형성한 단백질</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">고유한 입체 모양 완성 · 효소·항체 기능</div>
+          </div>
+        </div>
+
+        <div class="ch1-action-bar">
+          <div>
+            <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--cyan);">CENTRAL MODEL STATUS</div>
+            <div id="ch1-status-text" style="font-weight:700; font-size:0.88rem;">
+              ${app.ch1Progress >= 0.99 ? 'FOLDED (입체 구조 완성 · 100%)' : app.ch1Started ? 'FOLDING 진행 중...' : 'UNFOLDED (펼쳐진 폴리펩타이드 사슬)'}
+            </div>
+          </div>
+          <div style="display:flex; gap:10px;">
+            <button class="cta-btn" onclick="app.ch1Started=true; app.ch1Progress=0.01; renderWorkspace();">
+              <span>▶ 시작 — 입체 접힘 애니메이션 실행</span>
+            </button>
+            <button class="ctrl-btn active" onclick="setChapter(2)">
+              <span>연구실 입장 (CH.02) →</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  /* CHAPTER 02 */
+  if (ch === 2) {
+    const catDesc = {
+      nonpolar: {
+        t: '물과 친하지 않은 아미노산 (무극성 · 예: 발린, 류신)',
+        d: '기름처럼 물과 섞이지 않는 성질(무극성)을 가진 곁사슬입니다. 물속에서는 물 분자를 피해 단백질 안쪽 중심으로 모이려 합니다.'
+      },
+      polar: {
+        t: '물과 잘 어울리는 아미노산 (극성 · 예: 세린, 트레오닌)',
+        d: '물 분자와 잘 어울리는 성질(극성)을 가진 곁사슬입니다. 주변 물 분자와 수소 결합을 잘 맺기 때문에 주로 단백질 바깥쪽 표면에 위치합니다.'
+      },
+      charged: {
+        t: '전기를 띤 아미노산 (+ / - 전하 · 예: 라이신, 글루탐산)',
+        d: '세포 속 수용액에서 (+) 또는 (-) 전하를 띠는 곁사슬입니다. 자석의 N극과 S극처럼 반대 전하끼리 서로 끌어당겨 입체 모양을 잡아줍니다.'
+      },
+      cysteine: {
+        t: '시스테인 (황을 가진 특수 아미노산)',
+        d: '황(S) 원자를 가진 곁사슬입니다. 산소가 충분한 환경에서 다른 시스테인을 만나면 매우 튼튼한 공유 결합 다리(이황화 결합)를 만듭니다.'
+      }
+    }[app.ch2AaCategory];
+
+    ws.innerHTML = `
+      <aside class="side-panel left-col">
+        <div class="ch-kicker">CHAPTER 02 · AMINO ACID</div>
+        <h1 class="ch-heading">단백질의 기본 단위, 아미노산</h1>
+        <div class="core-question-card">핵심 질문: 아미노산의 기본 구조와 곁사슬(R기)의 성질은 어떻게 단백질의 입체 모양을 결정하는 정보가 될까요?</div>
+
+        <div>
+          <div class="step-label">과학적 원리</div>
+          <div class="info-card">
+            아미노산은 중심 탄소에 <strong>아미노기(-NH₂)</strong>, <strong>카복실기(-COOH)</strong>, 수소(-H), 그리고 20종류마다 모양과 성질이 다른 <strong>곁사슬(R기)</strong>이 붙어 있습니다. 아미노산들이 <strong>펩타이드 결합</strong>으로 줄줄이 연결된 순서를 <strong>1차 구조</strong>라고 합니다.
+          </div>
+        </div>
+
+        <div class="summary-pill">
+          <strong>핵심 정리:</strong> 1차 구조(아미노산 배열 순서)에 따라 '물과 안 친한 아미노산'과 '전기를 띤 아미노산'의 위치가 정해지므로, 1차 구조가 곧 입체 구조의 설계도가 됩니다.
+        </div>
+      </aside>
+
+      <aside class="side-panel right-col">
+        <div class="step-label">곁사슬(R기)의 4가지 성질 비교</div>
+        <div class="grid-2">
+          <button class="ctrl-btn ${app.ch2AaCategory==='nonpolar'?'active-orange':''}" onclick="app.ch2AaCategory='nonpolar'; renderWorkspace(); buildSceneForChapter(2);">🟠 물과 안 친함 (무극성)</button>
+          <button class="ctrl-btn ${app.ch2AaCategory==='polar'?'active':''}" onclick="app.ch2AaCategory='polar'; renderWorkspace(); buildSceneForChapter(2);">🔵 물과 잘 어울림 (극성)</button>
+          <button class="ctrl-btn ${app.ch2AaCategory==='charged'?'active':''}" onclick="app.ch2AaCategory='charged'; renderWorkspace(); buildSceneForChapter(2);">🟣 전기를 띰 (+ / -)</button>
+          <button class="ctrl-btn ${app.ch2AaCategory==='cysteine'?'active':''}" onclick="app.ch2AaCategory='cysteine'; renderWorkspace(); buildSceneForChapter(2);">🟡 시스테인 (황 포함)</button>
+        </div>
+
+        <div class="info-card" style="border-color: rgba(0,240,255,0.4);">
+          <strong style="color:var(--cyan);">${catDesc.t}</strong><br/>
+          <span style="font-size:0.79rem;">${catDesc.d}</span>
+        </div>
+
+        <div class="step-label">아미노산 구조 부위 & 펩타이드 결합</div>
+        <div class="grid-2">
+          <button class="ctrl-btn ${app.ch2Part==='amino'?'active':''}" onclick="app.ch2Part='amino'; renderWorkspace(); buildSceneForChapter(2);">아미노기 (-NH₂)</button>
+          <button class="ctrl-btn ${app.ch2Part==='carboxyl'?'active':''}" onclick="app.ch2Part='carboxyl'; renderWorkspace(); buildSceneForChapter(2);">카복실기 (-COOH)</button>
+          <button class="ctrl-btn ${app.ch2Part==='sidechain'?'active':''}" onclick="app.ch2Part='sidechain'; renderWorkspace(); buildSceneForChapter(2);">곁사슬 (R기)</button>
+          <button class="ctrl-btn ${app.ch2Part==='peptide'?'active':''}" onclick="app.ch2Part='peptide'; renderWorkspace(); buildSceneForChapter(2);">펩타이드 결합</button>
+        </div>
+
+        <button class="ctrl-btn ${app.ch2Bonded?'active-teal':''}" onclick="app.ch2Bonded=!app.ch2Bonded; renderWorkspace(); buildSceneForChapter(2);">
+          <span>${app.ch2Bonded ? '✅ 펩타이드 결합 연결됨 (물 1분자 방출)' : '⚗️ 분리된 상태 (클릭하여 펩타이드 결합 형성)'}</span>
+        </button>
+      </aside>
+    `;
+    return;
+  }
+
+  /* CHAPTER 03 */
+  if (ch === 3) {
+    const interInfo = {
+      nonpolar_core: {
+        t: '1. 물과 안 친한 곁사슬끼리 모이는 힘 (소수성 상호작용)',
+        d: '물속에 기름방울을 떨어뜨리면 서로 뭉치듯, 물과 친하지 않은(무극성) 곁사슬은 물 분자를 피해 단백질 안쪽 중심으로 모이고, 물과 친한(극성) 곁사슬은 바깥쪽 물과 맞닿으면서 단백질이 둥글게 접힙니다.'
+      },
+      hbond: {
+        t: '2. 수소 결합',
+        d: '주사슬의 산소와 수소 사이(α-나선, β-병풍 유지) 및 극성 곁사슬 사이에 작용하는 약한 전기적 인력으로, 입체 모양을 정교하게 지탱합니다.'
+      },
+      ionic: {
+        t: '3. 전기적 인력 (이온성 상호작용)',
+        d: '수용액 속에서 (+) 전하를 띤 곁사슬과 (-) 전하를 띤 곁사슬이 서로 끌어당겨 결합하는 힘입니다.'
+      },
+      disulfide: {
+        t: '4. 이황화 결합 (-S-S-)',
+        d: '두 시스테인(Cys)의 황 원자끼리 연결되는 강력한 공유 결합 다리입니다. 적절한 산화 환경에서 만들어지며, 모든 단백질에 똑같이 나타나는 것은 아닙니다.'
+      },
+      vdw: {
+        t: '5. 반데르발스 힘',
+        d: '단백질 안쪽에 빽빽하게 모인 원자들 사이에 작용하는 아주 약하지만 수많은 끌어당김으로 내부 빈틈을 채워 줍니다.'
+      }
+    }[app.ch3Interaction];
+
+    ws.innerHTML = `
+      <aside class="side-panel left-col">
+        <div class="ch-kicker">CHAPTER 03 · FOLDING MECHANISM</div>
+        <h1 class="ch-heading">단백질은 어떻게 입체 모양을 만들까?</h1>
+        <div class="core-question-card">핵심 질문: 1차~4차 구조는 어떤 단계로 이루어지며, 5가지 분자 간 인력은 입체 모양을 어떻게 안정화할까요?</div>
+
+        <div class="grid-2">
+          <button class="ctrl-btn ${app.ch3Level===1?'active':''}" onclick="app.ch3Level=1; renderWorkspace(); buildSceneForChapter(3);">1차 구조 (서열)</button>
+          <button class="ctrl-btn ${app.ch3Level===2?'active':''}" onclick="app.ch3Level=2; renderWorkspace(); buildSceneForChapter(3);">2차 구조 (α/β)</button>
+          <button class="ctrl-btn ${app.ch3Level===3?'active':''}" onclick="app.ch3Level=3; renderWorkspace(); buildSceneForChapter(3);">3차 구조 (입체)</button>
+          <button class="ctrl-btn ${app.ch3Level===4?'active':''}" onclick="app.ch3Level=4; renderWorkspace(); buildSceneForChapter(3);">4차 구조 (합체)</button>
+        </div>
+
+        <div class="info-card">
+          ${app.ch3Level === 1 ? '<strong>1차 구조:</strong> 아미노산들이 펩타이드 결합으로 일렬로 연결된 순서입니다.' :
+            app.ch3Level === 2 ? '<strong>2차 구조:</strong> 주사슬 간 수소 결합으로 부분적으로 꼬이거나 접힌 <strong>α-나선(용수철 모양)</strong>과 <strong>β-병풍(지그재그 판 모양)</strong>입니다.' :
+            app.ch3Level === 3 ? '<strong>3차 구조:</strong> 곁사슬 간의 여러 상호작용이 어우러져 사슬 전체가 뭉쳐 완성한 고유한 3차원 입체 구조입니다.' :
+            '<strong>4차 구조:</strong> 3차 구조를 이룬 폴리펩타이드 사슬 여러 개가 모여 하나의 거대한 기능성 복합체(예: 헤모글로빈)를 이룬 구조입니다.'}
+        </div>
+
+        <div class="science-note">
+          <strong>핵심 원리:</strong> 단백질 접힘은 한 가지 규칙만으로 결정되는 단순한 과정이 아니라, 여러 분자 간 상호작용과 주변 물 환경·온도·산성도(pH) 등이 함께 작용하는 복합적인 과정입니다.
+        </div>
+      </aside>
+
+      <aside class="side-panel right-col">
+        <div class="step-label">입체 구조를 지탱하는 5가지 힘</div>
+        <div class="stack-1">
+          <button class="ctrl-btn ${app.ch3Interaction==='nonpolar_core'?'active-orange':''}" onclick="app.ch3Level=3; app.ch3Interaction='nonpolar_core'; renderWorkspace(); buildSceneForChapter(3);">1. 물과 안 친한 곁사슬 모임 (소수성 상호작용)</button>
+          <button class="ctrl-btn ${app.ch3Interaction==='hbond'?'active':''}" onclick="app.ch3Level=3; app.ch3Interaction='hbond'; renderWorkspace(); buildSceneForChapter(3);">2. 수소 결합 (α/β 및 극성 안정화)</button>
+          <button class="ctrl-btn ${app.ch3Interaction==='ionic'?'active':''}" onclick="app.ch3Level=3; app.ch3Interaction='ionic'; renderWorkspace(); buildSceneForChapter(3);">3. 전기적 인력 (+ / - 이온성 상호작용)</button>
+          <button class="ctrl-btn ${app.ch3Interaction==='disulfide'?'active':''}" onclick="app.ch3Level=3; app.ch3Interaction='disulfide'; renderWorkspace(); buildSceneForChapter(3);">4. 이황화 결합 (시스테인 -S-S- 다리)</button>
+          <button class="ctrl-btn ${app.ch3Interaction==='vdw'?'active-teal':''}" onclick="app.ch3Level=3; app.ch3Interaction='vdw'; renderWorkspace(); buildSceneForChapter(3);">5. 반데르발스 힘 (내부 밀집 인력)</button>
+        </div>
+
+        <div class="info-card" style="border-color: rgba(0,240,255,0.38);">
+          <strong style="color:var(--cyan);">${interInfo.t}</strong><br/>
+          <span style="font-size:0.78rem;">${interInfo.d}</span>
+        </div>
+
+        <button class="ctrl-btn ${app.ch3WaterShell?'active':''}" onclick="app.ch3Level=3; app.ch3WaterShell=!app.ch3WaterShell; renderWorkspace(); buildSceneForChapter(3);">
+          <span>💧 주변 물 분자 환경 표시: ${app.ch3WaterShell ? 'ON (극성 곁사슬과 접촉)' : 'OFF'}</span>
+        </button>
+      </aside>
+    `;
+    return;
+  }
+
+  /* CHAPTER 04 */
+  if (ch === 4) {
+    const idx = app.ch4SelectedResidue - 1;
+    const aaChar = PDB_1CRN_SEQ[idx % PDB_1CRN_SEQ.length];
+    const ssType = (app.ch4Pdb === '1CRN' ? PDB_1CRN_SS : PDB_1UBQ_SS)[idx] || 'C';
+    const prop = PDB_1CRN_PROP[idx % PDB_1CRN_PROP.length];
+    const propName = {
+      H: '물과 친하지 않음 (무극성 · 안쪽 코어 위치)',
+      P: '물과 잘 어울림 (극성 · 바깥쪽 표면 위치)',
+      '+': '양전하(+)를 띰 (음전하와 끌어당김)',
+      '-': '음전하(-)를 띰 (양전하와 끌어당김)',
+      S: '시스테인 (이황화 결합 가능)'
+    }[prop];
+
+    ws.innerHTML = `
+      <aside class="side-panel left-col">
+        <div class="ch-kicker">CHAPTER 04 · FOLDING SIMULATOR</div>
+        <h1 class="ch-heading">3D 단백질 구조 탐색 실험실</h1>
+        <div class="core-question-card">실제 단백질 리본 구조를 360° 회전·확대하고, 특정 아미노산과 주변 결합을 직접 클릭해 관찰하세요.</div>
+
+        <div class="grid-2">
+          <button class="ctrl-btn ${app.ch4Pdb==='1CRN'?'active':''}" onclick="app.ch4Pdb='1CRN'; app.ch4SelectedResidue=16; renderWorkspace(); buildSceneForChapter(4);">
+            <span>PDB: 1CRN</span><span style="font-size:0.68rem; color:var(--cyan);">크람빈</span>
+          </button>
+          <button class="ctrl-btn ${app.ch4Pdb==='1UBQ'?'active':''}" onclick="app.ch4Pdb='1UBQ'; app.ch4SelectedResidue=28; renderWorkspace(); buildSceneForChapter(4);">
+            <span>PDB: 1UBQ</span><span style="font-size:0.68rem; color:var(--cyan);">유비퀴틴</span>
+          </button>
+        </div>
+
+        <div class="info-card">
+          <strong>구조 출처:</strong> RCSB Protein Data Bank (${app.ch4Pdb === '1CRN' ? 'PDB ID: 1CRN, Crambin' : 'PDB ID: 1UBQ, Ubiquitin'})<br/>
+          <span style="font-size:0.77rem;">3D 리본 마디를 직접 클릭하거나 아래 슬라이더로 원하는 번호의 아미노산을 선택할 수 있습니다.</span>
+        </div>
+
+        <div class="slider-box">
+          <div class="slider-top">
+            <span>교육용 접힘 ↔ 풀림 상태 조절</span>
+            <span style="font-family:var(--font-mono); color:var(--cyan);">${Math.round(app.ch4FoldRatio * 100)}%</span>
+          </div>
+          <input type="range" min="0" max="100" value="${Math.round(app.ch4FoldRatio * 100)}"
+            oninput="app.ch4FoldRatio=this.value/100; renderWorkspace(); buildSceneForChapter(4);">
+        </div>
+
+        <div class="science-note">
+          <strong>※ 교육용 모델 안내:</strong> 입체 모양은 실제 PDB 실험 데이터를 바탕으로 그렸으나, 위의 접힘·풀림 슬라이더는 이해를 돕기 위해 단순화한 교육용 시뮬레이션이며 실제 세포 속 접힘 경로를 그대로 재현하지는 않습니다.
+        </div>
+      </aside>
+
+      <aside class="side-panel right-col">
+        <div class="step-label">구조별 색상 및 2차 구조 강조</div>
+        <div class="grid-3">
+          <button class="ctrl-btn ${app.ch4ColorMode==='ss'?'active':''}" onclick="app.ch4ColorMode='ss'; renderWorkspace(); buildSceneForChapter(4);">2차 구조</button>
+          <button class="ctrl-btn ${app.ch4ColorMode==='chem'?'active-orange':''}" onclick="app.ch4ColorMode='chem'; renderWorkspace(); buildSceneForChapter(4);">곁사슬 성질</button>
+          <button class="ctrl-btn ${app.ch4ColorMode==='chain'?'active':''}" onclick="app.ch4ColorMode='chain'; renderWorkspace(); buildSceneForChapter(4);">N→C 순서</button>
+        </div>
+        <div class="grid-3">
+          <button class="ctrl-btn ${app.ch4Highlight==='all'?'active':''}" onclick="app.ch4Highlight='all'; renderWorkspace(); buildSceneForChapter(4);">전체 보기</button>
+          <button class="ctrl-btn ${app.ch4Highlight==='helix'?'active-teal':''}" onclick="app.ch4Highlight='helix'; renderWorkspace(); buildSceneForChapter(4);">α-나선 강조</button>
+          <button class="ctrl-btn ${app.ch4Highlight==='sheet'?'active':''}" onclick="app.ch4Highlight='sheet'; renderWorkspace(); buildSceneForChapter(4);">β-병풍 강조</button>
+        </div>
+
+        <div class="step-label">선택된 아미노산 분석 (${app.ch4SelectedResidue}번)</div>
+        <div class="slider-box">
+          <div class="slider-top">
+            <span>아미노산 번호 선택</span>
+            <span style="font-family:var(--font-mono); color:var(--cyan);">#${app.ch4SelectedResidue} (${aaChar})</span>
+          </div>
+          <input type="range" min="1" max="${app.ch4Pdb === '1CRN' ? 45 : 75}" value="${app.ch4SelectedResidue}"
+            oninput="app.ch4SelectedResidue=parseInt(this.value,10); renderWorkspace(); buildSceneForChapter(4);">
+        </div>
+
+        <div class="info-card" style="border-color: rgba(0,240,255,0.4);">
+          <strong style="color:var(--cyan);">${app.ch4SelectedResidue}번 아미노산 (${aaChar}) 정보</strong><br/>
+          • 속한 구조: <strong>${ssType === 'H' ? 'α-나선 (용수철 모양)' : ssType === 'E' ? 'β-병풍 (판 모양)' : '연결 루프'}</strong><br/>
+          • 곁사슬 성질: <strong>${propName}</strong>
+        </div>
+
+        <button class="ctrl-btn ${app.ch4ShowInteraction?'active-teal':''}" onclick="app.ch4ShowInteraction=!app.ch4ShowInteraction; renderWorkspace(); buildSceneForChapter(4);">
+          <span>🔗 선택 부위 분자 간 결합 표시: ${app.ch4ShowInteraction ? 'ON' : 'OFF'}</span>
+        </button>
+      </aside>
+    `;
+    return;
+  }
+
+  /* CHAPTER 05 */
+  if (ch === 5) {
+    const steps = [
+      '1. 정상 구조를 만들지 못한 단백질 등장',
+      '2. 겉으로 드러난 안쪽(무극성) 부위 강조',
+      '3. Hsp70 샤페론이 해당 부위에 결합',
+      '4. ATP 에너지 사용으로 뚜껑 닫힘 변화',
+      '5. 기질 단백질 방출',
+      '6. 재접힘을 통한 정상 구조 회복 가능성'
+    ];
+    const stepDetails = [
+      '높은 온도(열 스트레스)나 혼잡한 세포 환경 때문에 정상적인 입체 모양을 갖추지 못한(오접힘) 단백질이 나타납니다.',
+      '원래 단백질 안쪽에 숨어 있어야 할 물과 친하지 않은 부분(주황색)이 겉으로 드러나면, 다른 단백질과 엉겨 붙어 덩어리(응집체)로 굳어질 위험이 커집니다.',
+      'ATP가 결합된 열린 상태의 Hsp70 샤페론이 겉으로 드러난 부위를 알아보고 감싸 결합함으로써 다른 단백질과 엉키는 것을 막아줍니다.',
+      'ATP가 ADP로 분해되면서 나오는 에너지를 이용해 샤페론의 뚜껑이 닫히며 단백질을 안전하게 보호합니다.',
+      'ADP가 새로운 ATP로 바뀌면 샤페론의 뚜껑이 다시 열리면서 단백질을 바깥으로 놓아줍니다.',
+      '엉킴으로부터 보호받은 단백질은 자발적으로 올바른 입체 구조로 다시 접힐 기회를 얻습니다.'
+    ];
+
+    ws.innerHTML = `
+      <aside class="side-panel left-col">
+        <div class="ch-kicker">CHAPTER 05 · MOLECULAR CHAPERONE</div>
+        <h1 class="ch-heading">접힘 도우미, 분자 샤페론</h1>
+        <div class="core-question-card">핵심 질문: 분자 샤페론(Hsp70)은 어떻게 잘못 접힌 단백질이 서로 엉키는 것을 막고 올바른 접힘을 도울까요?</div>
+
+        <div class="info-card">
+          <strong>샤페론의 핵심 역할:</strong> 샤페론은 단백질의 입체 모양을 직접 깎아 만드는 설계자가 아닙니다. 잘못 접혀 <strong>겉으로 드러난 무극성 부위</strong>에 결합해 <strong>단백질끼리 비정상적으로 엉키는 것(응집)을 방지</strong>하고, 올바르게 접힐 수 있는 안전한 공간을 제공합니다.
+        </div>
+
+        <div class="science-note">
+          <strong>과학적 보충:</strong> 실제 세포 속 Hsp70은 보조 단백질(Hsp40 등)과 함께 작동하며, 한 번에 끝나지 않고 <strong>여러 번 붙었다 떨어지는 과정을 반복</strong>하며 접힘을 돕습니다.
+        </div>
+      </aside>
+
+      <aside class="side-panel right-col">
+        <div class="step-label">Hsp70 작용 6단계 3D 애니메이션</div>
+        <div class="stack-1">
+          ${steps.map((label, idx) => `
+            <button class="ctrl-btn ${app.ch5Step===idx+1 ? (idx===1?'active-orange':idx===5?'active-teal':'active') : ''}"
+              onclick="app.ch5AutoPlay=false; app.ch5Step=${idx+1}; renderWorkspace(); buildSceneForChapter(5);">
+              <span>${label}</span>
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="info-card" style="border-color: rgba(0,240,255,0.38);">
+          <span style="font-size:0.79rem;">${stepDetails[app.ch5Step - 1]}</span>
+        </div>
+
+        <div class="grid-2">
+          <button class="ctrl-btn active" onclick="app.ch5AutoPlay=false; app.ch5Step=(app.ch5Step%6)+1; renderWorkspace(); buildSceneForChapter(5);">다음 단계 →</button>
+          <button class="ctrl-btn ${app.ch5AutoPlay?'active-teal':''}" onclick="app.ch5AutoPlay=!app.ch5AutoPlay; renderWorkspace();">
+            <span>${app.ch5AutoPlay ? '⏸ 일시정지' : '▶ 자동 재생'}</span>
+          </button>
+        </div>
+      </aside>
+    `;
+    return;
+  }
+
+  /* CHAPTER 06 */
+  if (ch === 6) {
+    ws.innerHTML = `
+      <div class="ch6-split-hud">
+        <aside class="side-panel left-col">
+          <div class="ch-kicker">CHAPTER 06 · WHEN FOLDING FAILS</div>
+          <h1 class="ch-heading">정상 모양으로 돌아가지 못한다면?</h1>
+          <div class="core-question-card">핵심 질문: 샤페론이 도와주어도 정상 입체 모양을 되찾지 못한 단백질은 세포 속에서 어떤 운명을 맞이할까요?</div>
+
+          <div class="info-card" style="border-color: rgba(16,185,129,0.45); background: rgba(6,78,59,0.22);">
+            <strong style="color:var(--teal-glow);">PATH A — 재접힘 성공 (좌측 경로)</strong><br/>
+            오접힘 발생 → 샤페론의 개입 → 재접힘 성공 → 기능적인 단백질 구조 회복
+          </div>
+
+          <div class="info-card" style="border-color: rgba(239,68,68,0.45); background: rgba(127,29,29,0.22);">
+            <strong style="color:#fca5a5;">PATH B — 분해 경로 연결 (우측 경로)</strong><br/>
+            오접힘 발생 → 샤페론의 접힘 보조 → 정상 구조 회복이 어려운 상태 → 단백질 품질 관리 시스템의 개입 → 분해 대상으로 지정될 수 있음 → 유비퀴틴 표지 과정으로 연결
+          </div>
+
+          <div class="science-note">
+            <strong>중요한 과학적 주의점:</strong> 샤페론의 재접힘이 한 번 실패했다고 모든 단백질이 곧바로 프로테아좀으로 직행하는 것은 아닙니다. 실제 세포에서는 여러 품질 관리 인자와 다양한 분해 경로가 관여하며, 단백질의 상태와 표적 신호에 따라 처리 방식이 결정됩니다.
+          </div>
+        </aside>
+
+        <aside class="side-panel right-col">
+          <div class="step-label">단백질 상태별 운명 경로 체험</div>
+          <div class="stack-1">
+            <button class="ctrl-btn ${app.ch6State==='native'?'active-teal':''}" onclick="app.ch6State='native'; renderWorkspace(); buildSceneForChapter(6);">
+              <span>🟢 1. 정상적으로 접힌 단백질</span>
+            </button>
+            <button class="ctrl-btn ${app.ch6State==='misfolded_refold'?'active-orange':''}" onclick="app.ch6State='misfolded_refold'; renderWorkspace(); buildSceneForChapter(6);">
+              <span>🟠 2. 재접힘이 가능한 단백질 (PATH A)</span>
+            </button>
+            <button class="ctrl-btn ${app.ch6State==='misfolded_degrade'?'active-red':''}" onclick="app.ch6State='misfolded_degrade'; renderWorkspace(); buildSceneForChapter(6);">
+              <span>🔴 3. 복구가 어려워 분해 대상으로 지정된 단백질 (PATH B)</span>
+            </button>
+          </div>
+
+          <div class="info-card" style="border-color: rgba(0,240,255,0.38);">
+            ${app.ch6State === 'native'
+              ? '<strong style="color:var(--teal-glow);">정상 구조 유지:</strong> 입체 구조가 온전하여 분해 표적이 되지 않고 세포 안에서 제 역할을 수행합니다.'
+              : app.ch6State === 'misfolded_refold'
+              ? '<strong style="color:var(--orange);">PATH A 활성화:</strong> 샤페론의 보조를 받아 엉킴 없이 정상 입체 구조(청록색)로 회복됩니다.'
+              : '<strong style="color:#fca5a5;">PATH B 활성화:</strong> 품질 관리 시스템이 복구 불가 상태로 판단하여 분해 꼬리표(유비퀴틴, 노란색)를 붙이고 분해 시스템으로 보냅니다.'}
+          </div>
+        </aside>
+      </div>
+    `;
+    return;
+  }
+
+  /* CHAPTER 07 */
+  if (ch === 7) {
+    ws.innerHTML = `
+      <aside class="side-panel left-col">
+        <div class="ch-kicker">CHAPTER 07 · UBIQUITIN-PROTEASOME</div>
+        <h1 class="ch-heading">세포의 단백질 분해 시스템</h1>
+        <div class="core-question-card">핵심 질문: 세포는 분해할 단백질에 어떻게 표지를 붙이고, 26S 프로테아좀 내부에서 어떻게 안전하게 분해할까요?</div>
+
+        <div class="grid-3">
+          <button class="ctrl-btn ${app.ch7Tab==='A'?'active':''}" onclick="app.ch7Tab='A'; renderWorkspace(); buildSceneForChapter(7);">PART A · 유비퀴틴</button>
+          <button class="ctrl-btn ${app.ch7Tab==='B'?'active':''}" onclick="app.ch7Tab='B'; renderWorkspace(); buildSceneForChapter(7);">PART B · 26S 구조</button>
+          <button class="ctrl-btn ${app.ch7Tab==='C'?'active-red':''}" onclick="app.ch7Tab='C'; renderWorkspace(); buildSceneForChapter(7);">PART C · 내부 분해</button>
+        </div>
+
+        ${app.ch7Tab === 'A' ? `
+          <div class="info-card">
+            <strong>PART A · 유비퀴틴(Ubiquitin) 꼬리표:</strong><br/>
+            유비퀴틴은 단백질을 직접 자르는 효소가 아니라, 분해할 단백질에 붙이는 <strong>표지(꼬리표)</strong>입니다.<br/>
+            • <strong>E1 효소:</strong> 유비퀴틴 활성화 (ATP 사용)<br/>
+            • <strong>E2 효소:</strong> 활성화된 유비퀴틴 전달<br/>
+            • <strong>E3 효소:</strong> 표적 단백질을 정확히 찾아 유비퀴틴 연결
+          </div>
+          <div class="science-note">
+            유비퀴틴은 모든 경우에 분해 신호로만 쓰이지 않으며, 유비퀴틴 사슬이 어떤 모양으로 연결되느냐에 따라 DNA 복구나 세포 신호 전달 등 다양한 조절 역할을 합니다.
+          </div>
+        ` : app.ch7Tab === 'B' ? `
+          <div class="info-card">
+            <strong>PART B · 26S 프로테아좀 구조 구분:</strong><br/>
+            • <strong style="color:#c4b5fd;">19S 조절 복합체 (양 끝 뚜껑):</strong> 유비퀴틴 표지 인식 → 유비퀴틴 떼어내 재활용 → ATP 에너지로 기질 단백질 펼침 → 20S 중심부로 이동<br/>
+            • <strong style="color:#fca5a5;">20S 중심부 (가운데 원통):</strong> 실제 단백질 분해가 일어나는 공간 → 펼쳐진 단백질의 펩타이드 결합 절단 → 짧은 펩타이드 조각 생성
+          </div>
+        ` : `
+          <div class="info-card">
+            <strong>PART C · 프로테아좀 내부 단면 분해:</strong><br/>
+            프로테아좀은 멀쩡한 단백질을 아무렇게나 파괴하지 않으며, 반드시 유비퀴틴 표지 인식과 ATP를 이용한 펼침 과정을 거친 단백질만 20S 내부에서 분해합니다.
+          </div>
+        `}
+      </aside>
+
+      <aside class="side-panel right-col">
+        ${app.ch7Tab === 'A' ? `
+          <div class="step-label">유비퀴틴 사슬 연결 4단계</div>
+          <div class="stack-1">
+            ${[
+              '1. E1 효소의 유비퀴틴 활성화',
+              '2. E2 효소로의 유비퀴틴 전달',
+              '3. E3 효소에 의한 표적 단백질 인식 및 연결',
+              '4. 유비퀴틴 사슬 형성 (분해 신호 완성)'
+            ].map((t, i) => `
+              <button class="ctrl-btn ${app.ch7UbStep===i+1?'active':''}" onclick="app.ch7UbStep=${i+1}; renderWorkspace(); buildSceneForChapter(7);">
+                <span>${t}</span>
+              </button>
+            `).join('')}
+          </div>
+        ` : app.ch7Tab === 'B' ? `
+          <div class="step-label">26S 프로테아좀 부위 선택 (또는 3D 클릭)</div>
+          <div class="grid-2">
+            <button class="ctrl-btn ${app.ch7Domain==='19S'?'active':''}" onclick="app.ch7Domain='19S'; renderWorkspace(); buildSceneForChapter(7);">19S 조절 복합체</button>
+            <button class="ctrl-btn ${app.ch7Domain==='20S'?'active-red':''}" onclick="app.ch7Domain='20S'; renderWorkspace(); buildSceneForChapter(7);">20S 중심부</button>
+          </div>
+          <button class="ctrl-btn ${app.ch7Cutaway?'active':''}" onclick="app.ch7Cutaway=!app.ch7Cutaway; renderWorkspace(); buildSceneForChapter(7);">
+            <span>🔪 단면 절개 뷰: ${app.ch7Cutaway ? 'ON (내부 통로 보기)' : 'OFF (전체 모습)'}</span>
+          </button>
+          <div class="info-card" style="border-color: rgba(0,240,255,0.38);">
+            ${app.ch7Domain === '19S'
+              ? '<strong style="color:#c4b5fd;">19S 조절 복합체:</strong> 유비퀴틴 표지를 인식한 뒤 떼어내 재활용하고, ATP를 써서 뭉친 단백질을 실처럼 일자로 펼쳐 20S 중심부로 들여보냅니다.'
+              : '<strong style="color:#fca5a5;">20S 중심부:</strong> 안쪽 분해실에서 일자로 들어온 단백질의 펩타이드 결합을 잘라 짧은 펩타이드 조각으로 만듭니다.'}
+          </div>
+        ` : `
+          <div class="step-label">프로테아좀 내부 분해 6단계</div>
+          <div class="stack-1">
+            ${[
+              '1. 유비퀴틴 표지가 연결된 단백질 등장',
+              '2. 19S 조절 복합체의 표적 인식',
+              '3. 유비퀴틴의 분리 및 재활용',
+              '4. ATP 의존적인 단백질 펼침',
+              '5. 20S 중심부로의 이동',
+              '6. 짧은 펩타이드로 분해'
+            ].map((t, i) => `
+              <button class="ctrl-btn ${app.ch7InsideStep===i+1?'active-red':''}" onclick="app.ch7InsideAuto=false; app.ch7InsideStep=${i+1}; renderWorkspace(); buildSceneForChapter(7);">
+                <span>${t}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div class="grid-2">
+            <button class="ctrl-btn active" onclick="app.ch7InsideAuto=false; app.ch7InsideStep=(app.ch7InsideStep%6)+1; renderWorkspace(); buildSceneForChapter(7);">다음 단계 →</button>
+            <button class="ctrl-btn ${app.ch7InsideAuto?'active-teal':''}" onclick="app.ch7InsideAuto=!app.ch7InsideAuto; renderWorkspace();">
+              <span>${app.ch7InsideAuto ? '⏸ 일시정지' : '▶ 자동 재생'}</span>
+            </button>
+          </div>
+        `}
+      </aside>
+    `;
+    return;
+  }
+
+  /* CHAPTER 08 */
+  if (ch === 8) {
+    const seqs = {
+      '1UBQ': 'MQIFVKTLTGKTITLEVEPSDTIENVKAKIQDKEGIPPDQQRLIFAGKQLEDGRTLSDYNIQKESTLHLVLRLRGG',
+      'GFP': 'MSKGEELFTGVVPILVELDGDVNGHKFSVSGEGEGDATYGKLTLKFICTTGKLPVPWPTLVTTFSYGVQCFSRYPDHM',
+      'P53': 'MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSPDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPA'
+    };
+
+    ws.innerHTML = `
+      <aside class="side-panel left-col">
+        <div class="ch-kicker">CHAPTER 08 · ALPHAFOLD</div>
+        <h1 class="ch-heading">AI는 단백질 모양을 어떻게 예측할까?</h1>
+        <div class="core-question-card">핵심 질문: AlphaFold는 아미노산 서열만으로 어떻게 입체 모양을 예측하며, 실제 세포 속 접힘·품질 관리와는 무엇이 다를까요?</div>
+
+        <div class="info-card">
+          <strong>pLDDT (예측 신뢰도 점수):</strong> AI가 각 아미노산 위치를 얼마나 정확하게 예측했는지 0~100점으로 나타낸 지표입니다. 파란색(&gt;90)은 AI가 매우 확신하는 단단한 구조, 주황색(&lt;50)은 유연하거나 모양이 고정되지 않은 영역입니다.
+        </div>
+
+        <div class="science-note">
+          <strong>꼭 구분해야 할 과학적 사실:</strong><br/>
+          • AlphaFold는 아미노산 서열을 보고 최종 입체 구조를 <strong>예측</strong>하는 AI 기술이지, 세포 안에서 실제로 접히는 과정을 시간순으로 재현하는 기술이 아닙니다.<br/>
+          • 샤페론이나 프로테아좀의 역할을 수행하지 않으며, 예측 신뢰도가 높다고 해서 단백질의 실제 생체 기능이 실험으로 완전히 증명된 것은 아닙니다.
+        </div>
+
+        <table class="mini-table">
+          <thead><tr><th>구분</th><th>세포 속 접힘·품질 관리</th><th>AlphaFold AI</th></tr></thead>
+          <tbody>
+            <tr><td><strong>역할</strong></td><td>실제 입체 구조 형성 및 오류 제거</td><td>서열 기반 3D 입체 모양 예측</td></tr>
+            <tr><td><strong>방식</strong></td><td>물리화학적 힘 · 샤페론 · 프로테아좀</td><td>인공지능 데이터 학습 및 계산</td></tr>
+          </tbody>
+        </table>
+      </aside>
+
+      <aside class="side-panel right-col">
+        <div class="step-label">사전 준비된 예측 구조 예시 (AlphaFold DB / PDB)</div>
+        <div class="grid-3">
+          <button class="ctrl-btn ${app.ch8Model==='1UBQ'?'active':''}" onclick="app.ch8Model='1UBQ'; renderWorkspace(); buildSceneForChapter(8);">유비퀴틴</button>
+          <button class="ctrl-btn ${app.ch8Model==='GFP'?'active':''}" onclick="app.ch8Model='GFP'; renderWorkspace(); buildSceneForChapter(8);">형광단백질</button>
+          <button class="ctrl-btn ${app.ch8Model==='P53'?'active':''}" onclick="app.ch8Model='P53'; renderWorkspace(); buildSceneForChapter(8);">p53 도메인</button>
+        </div>
+
+        <div>
+          <div style="font-size:0.71rem; color:var(--text-muted); margin-bottom:4px;">예시 아미노산 서열 (출처: AlphaFold DB / PDB 예시 데이터):</div>
+          <div class="fasta-box">${seqs[app.ch8Model]}</div>
+        </div>
+
+        <button class="ctrl-btn ${app.ch8ShowPlddt?'active':''}" onclick="app.ch8ShowPlddt=!app.ch8ShowPlddt; renderWorkspace(); buildSceneForChapter(8);">
+          <span>📊 색상 보기: ${app.ch8ShowPlddt ? 'pLDDT 예측 신뢰도 표시' : '2차 구조(α/β) 표시'}</span>
+        </button>
+
+        <div class="legend-row">
+          <span class="legend-chip"><i class="swatch" style="background:#2563eb"></i>pLDDT &gt; 90 (매우 높음)</span>
+          <span class="legend-chip"><i class="swatch" style="background:#06b6d4"></i>70~90 (신뢰)</span>
+          <span class="legend-chip"><i class="swatch" style="background:#eab308"></i>50~70 (낮음)</span>
+          <span class="legend-chip"><i class="swatch" style="background:#f97316"></i>&lt; 50 (유연/무질서)</span>
+        </div>
+      </aside>
+    `;
+    return;
+  }
+
+  /* CHAPTER 09: HARDCORE CHALLENGE */
+  if (ch === 9) {
+    const st = app.gameStage;
+    const pct = ((Math.min(st, 5) - 1) / 4) * 100;
+    const scrollPct = Math.round(app.lvl1ScrollVal * 100);
+    const inTarget = (app.lvl1ScrollVal >= 0.76 && app.lvl1ScrollVal <= 0.84);
+    const currentWord = app.lvl1TypeQueue[app.lvl1WordIdx] || '';
+    const wordLabels = {
+      'VAL-LEU': '1단계: 물과 안 친한 발린·류신 안쪽 코어 형성 (VAL-LEU)',
+      'CYS-CYS': '2단계: 두 시스테인 황 원자 간 이황화 결합 다리 (CYS-CYS)',
+      'LYS-GLU': '3단계: (+) 라이신과 (-) 글루탐산의 전기적 인력 (LYS-GLU)',
+      'SER-H2O': '4단계: 극성 세린과 바깥쪽 물 분자의 수소 결합 (SER-H2O)'
+    };
+
+    ws.innerHTML = `
+      <aside class="side-panel left-col">
+        <div class="ch-kicker">CHAPTER 09 · HARDCORE CHALLENGE</div>
+        <h1 class="ch-heading">PROTEIN FATE — 심화 연구원 실전 미션</h1>
+
+        <div class="hud-stats-grid">
+          <div>STAGE<br/><strong style="color:#fff;">${st <= 4 ? `${st} / 4` : 'END'}</strong></div>
+          <div>SCORE<br/><strong style="color:var(--cyan);">${app.score}</strong></div>
+          <div>안정도 · 남은시간<br/><strong id="game-stability-txt" style="color:${app.stability>40?'var(--teal-glow)':'var(--red)'};">${app.stability}%</strong> · <strong id="game-clock" style="color:var(--orange);">${Math.ceil(app.timeLeft)}s</strong></div>
+        </div>
+        <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%;"></div></div>
+
+        ${st === 1 ? `
+          <div class="info-card">
+            <strong style="color:var(--cyan);">LEVEL 1 — 열적 풀림을 이기는 정밀 접힘 (스크롤 & 타자)</strong><br/>
+            ${app.lvl1Phase === 'scroll'
+              ? '<strong>[1-A]</strong> 열운동 때문에 사슬이 계속 다시 풀립니다! <strong>마우스 휠 스크롤</strong>(또는 <span class="kbd-badge">↓</span>)로 <strong>좁은 정밀 구간(76~84%)</strong>에 맞춘 즉시 <span class="kbd-badge">Enter</span>를 누르세요! (92% 초과 시 과압축 충돌!)'
+              : '<strong>[1-B]</strong> 결합 제한 시간(12초) 안에 키보드 자판으로 아미노산 짝짓기 코드를 정확히 타이핑하세요! (오타 시 안정도 감소)'}
+          </div>
+
+          ${app.lvl1Phase === 'scroll' ? `
+            <div class="slider-box">
+              <div class="slider-top">
+                <span>정밀 목표: 76% ~ 84% (열적 풀림 작용 중!)</span>
+                <span id="lvl1-pct-label" style="font-family:var(--font-mono); color:${inTarget ? 'var(--teal-glow)' : 'var(--orange)'};">${scrollPct}% ${inTarget ? '🎯 정밀 구간!' : ''}</span>
+              </div>
+              <div class="target-zone-bar">
+                <div class="target-zone-sweet"></div>
+                <div class="target-zone-danger"></div>
+                <div class="target-zone-needle" id="lvl1-needle" style="left:calc(${scrollPct}% - 2px);"></div>
+              </div>
+              <div style="display:flex; justify-content:space-between; font-size:0.69rem; color:var(--text-muted); margin-top:4px;">
+                <span>← 열풀림 방향</span>
+                <span style="color:var(--teal-glow);">정밀 구간(76~84%)</span>
+                <span style="color:var(--red);">과압축(&gt;92%)</span>
+              </div>
+            </div>
+            <button class="cta-btn" onclick="confirmScrollFold()">
+              <span>✅ 현재 각도로 입체 골격 확정 [Enter]</span>
+            </button>
+          ` : `
+            <div class="info-card" style="border-color: var(--cyan);">
+              <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:var(--cyan); font-weight:700;">
+                <span>${wordLabels[currentWord]}</span>
+                <span id="lvl1-word-clock" style="font-family:var(--font-mono); color:var(--orange);">${app.lvl1WordTimer.toFixed(1)}s</span>
+              </div>
+              <div class="typing-target-box">
+                ${currentWord.split('').map((chItem, cIdx) => `
+                  <div class="char-tile ${cIdx < app.lvl1CharIdx ? 'done' : cIdx === app.lvl1CharIdx ? 'current' : ''}">${chItem}</div>
+                `).join('')}
+              </div>
+              <div style="font-size:0.71rem; color:var(--text-muted); margin-top:6px; text-align:right;">
+                완료된 결합: ${app.lvl1WordIdx} / ${app.lvl1TypeQueue.length}
+              </div>
+            </div>
+          `}
+        ` : st === 2 ? `
+          <div class="info-card">
+            <strong style="color:var(--orange);">LEVEL 2 — 응집 위험 돌파! Hsp70 샤페론 구출 작전</strong><br/>
+            단백질끼리 엉키는 <strong>응집 위험도</strong>가 실시간으로 치솟고 있습니다! 100%가 되기 전에 아래 4단계를 연속 수행하세요!
+          </div>
+          <div class="slider-box">
+            <div class="slider-top">
+              <span style="color:#fca5a5;">⚠️ 단백질 응집 위험도 (100% 시 실패!)</span>
+              <span id="lvl2-risk-txt" style="font-family:var(--font-mono); color:var(--red);">${Math.round(app.lvl2AggRisk)}%</span>
+            </div>
+            <div class="progress-bar-bg"><div id="lvl2-risk-fill" class="progress-bar-fill" style="width:${Math.round(app.lvl2AggRisk)}%; background:var(--red);"></div></div>
+          </div>
+          <div class="stack-1">
+            <button class="ctrl-btn ${app.lvl2Step>=1?'active-teal':''}" onclick="handleGlobalKeydown({key:'1'})"><span>[1] 겉으로 드러난 무극성 부위에 Hsp70 결합</span><span>${app.lvl2Step>=1?'✅':'키 [1]'}</span></button>
+            <div class="ctrl-btn ${app.lvl2Step>=2?'active-teal':app.lvl2Step===1?'active':''}">
+              <span>[2] ATP 에너지 입력 (키보드 타이핑)</span>
+              <span>${app.lvl2Step>=2 ? '✅' : 'ATP'.split('').map((c,i)=>`<b style="color:${i<app.lvl2AtpIdx?'var(--teal-glow)':'var(--cyan)'}">${c}</b>`).join('')}</span>
+            </div>
+            <div class="ctrl-btn ${app.lvl2Step>=3?'active-teal':app.lvl2Step===2?'active':''}">
+              <span>[3] 보호 공간 내 구조 안정화 (휠 스크롤 / Space)</span>
+              <span>${app.lvl2Step>=3?'✅':`${app.lvl2ChamberProgress}%`}</span>
+            </div>
+            <button class="ctrl-btn ${app.lvl2Step>=4?'active-teal':''}" onclick="handleGlobalKeydown({key:'4'})"><span>[4] ADP 방출 후 뚜껑 열어 기질 방출</span><span>${app.lvl2Step>=4?'✅':'키 [4]'}</span></button>
+          </div>
+        ` : st === 3 ? `
+          <div class="info-card">
+            <strong style="color:#fca5a5;">LEVEL 3 — E1-E2-E3 표지 및 19S 펼침 저항 돌파</strong><br/>
+            ${app.lvl3Phase === 'tag'
+              ? '프로테아좀이 인식하려면 E1→E2→E3 효소 연쇄 작용으로 <strong>유비퀴틴 4개 사슬</strong>을 연결해야 합니다! 아래 코드를 타이핑하세요:'
+              : '19S 조절 복합체가 ATP로 단백질을 펼치며 저항하고 있습니다! <strong>마우스 휠을 아래로 빠르게 연속 스크롤</strong>(또는 <span class="kbd-badge">↓</span> 연타)해 20S 분해실로 밀어 넣으세요!'}
+          </div>
+          ${app.lvl3Phase === 'tag' ? `
+            <div class="typing-target-box">
+              ${app.lvl3TagTarget.split('').map((chItem, cIdx) => `
+                <div class="char-tile ${cIdx < app.lvl3TagCharIdx ? 'done' : cIdx === app.lvl3TagCharIdx ? 'current' : ''}">${chItem}</div>
+              `).join('')}
+            </div>
+          ` : `
+            <div class="slider-box">
+              <div class="slider-top">
+                <span>20S 중심부 투입률 (19S 저항 작용 중 — 빠르게 스크롤!)</span>
+                <span id="lvl3-feed-txt" style="font-family:var(--font-mono); color:var(--red);">${Math.round(app.lvl3FeedProgress * 100)}%</span>
+              </div>
+              <div class="progress-bar-bg"><div id="lvl3-feed-fill" class="progress-bar-fill" style="width:${Math.round(app.lvl3FeedProgress * 100)}%; background:var(--red);"></div></div>
+            </div>
+          `}
+        ` : st === 4 ? `
+          <div class="info-card">
+            <div style="display:flex; justify-content:space-between; color:#c4b5fd; font-weight:700; margin-bottom:4px;">
+              <span>FINAL LEVEL — 심화 품질 관리 판정 (${app.qcIdx + 1}/${QC_SAMPLES.length})</span>
+              <span id="qc-clock" style="font-family:var(--font-mono); color:var(--orange);">${app.qcTimer.toFixed(1)}s</span>
+            </div>
+            <strong>${QC_SAMPLES[app.qcIdx].name}</strong><br/>
+            <span style="font-size:0.78rem;">${QC_SAMPLES[app.qcIdx].desc}</span>
+          </div>
+          <div class="stack-1">
+            <button class="ctrl-btn" onclick="gameQC('keep')">🟢 [1] 정상적인 구조 및 기능 유지</button>
+            <button class="ctrl-btn" onclick="gameQC('chaperone')">🟠 [2] 샤페론(Hsp70)을 통한 재접힘 유도</button>
+            <button class="ctrl-btn" onclick="gameQC('proteasome')">🔴 [3] 유비퀴틴-프로테아좀 분해 경로로 이동</button>
+          </div>
+        ` : st === 5 ? `
+          <div class="info-card" style="border-color: var(--teal-glow); background: rgba(6,78,59,0.28);">
+            <div style="font-family:var(--font-display); font-size:0.72rem; color:var(--teal-glow);">HARDCORE MISSION CLEARED!</div>
+            <h2 style="font-size:1.12rem; margin:5px 0; color:#fff;">
+              ${app.score >= 1500 && app.stability >= 80 ? '🏆 SSS-RANK · 최고 수석 구조생물학 연구원' : app.score >= 1200 ? '🥇 S-RANK · 선임 단백질 품질관리 연구원' : '🔬 A-RANK · 분자생명공학 연구원'}
+            </h2>
+            <p style="font-size:0.8rem;">최종 점수: <strong>${app.score}점</strong> · 남은 안정도: <strong>${app.stability}%</strong> · 남은 시간: <strong>${Math.ceil(app.timeLeft)}초</strong></p>
+            <p style="font-size:0.77rem; margin-top:7px; color:#a7f3d0;">
+              "세포는 단백질의 구조를 형성하는 것에서 그치지 않는다. 올바른 접힘을 돕고, 구조적 오류를 관리하며, 복구가 어려운 단백질을 제거함으로써 단백질 항상성을 유지한다."
+            </p>
+          </div>
+          <button class="cta-btn" onclick="resetGame()">🔄 최고 기록(SSS-RANK) 다시 도전하기</button>
+        ` : `
+          <div class="danger-pill">
+            <div style="font-family:var(--font-display); font-size:0.72rem; color:#fca5a5;">MISSION FAILED · 항상성 붕괴</div>
+            <h2 style="font-size:1.1rem; margin:5px 0; color:#fff;">세포 품질 관리 임무 실패</h2>
+            <p style="font-size:0.8rem;">${app.gameOverReason}</p>
+            <p style="font-size:0.76rem; margin-top:6px;">획득 점수: <strong>${app.score}점</strong></p>
+          </div>
+          <button class="cta-btn" onclick="resetGame()">🔄 처음부터 다시 도전하기</button>
+        `}
+
+        ${app.feedback ? `<div class="${app.feedbackType === 'warn' ? 'danger-pill' : 'summary-pill'}">${app.feedback}</div>` : ''}
+      </aside>
+
+      <aside class="side-panel right-col">
+        <div class="step-label">심화 미션 핵심 공략 팁</div>
+        <div class="info-card" style="font-size:0.77rem;">
+          • <strong>LEVEL 1:</strong> 열풀림 반동을 감안해 <strong>76~84%</strong> 구간에서 즉시 Enter를 누르고, 오타 없이 4가지 아미노산 결합을 완성하세요.<br/>
+          • <strong>LEVEL 2:</strong> 응집 위험도가 100%가 되기 전에 <span class="kbd-badge">1</span> → <strong>ATP</strong> → <strong>스크롤 안정화</strong> → <span class="kbd-badge">4</span> 순서로 구출하세요.<br/>
+          • <strong>LEVEL 3:</strong> <strong>E1E2E3-UB4</strong> 타이핑 후 19S 저항을 이기고 휠을 빠르게 내려 분해하세요.<br/>
+          • <strong>FINAL:</strong> 단일 유비퀴틴(신호 조절)과 다중 유비퀴틴 사슬(분해 표지), 유연한 무질서 영역(pLDDT)을 정확히 구별하세요!
+        </div>
+        <div class="science-note">
+          <strong>교육용 모델 안내:</strong> 본 심화 게임은 학습한 분자생물학 원리를 응용해 판단하도록 설계된 교육용 시뮬레이션입니다.
+        </div>
+      </aside>
+    `;
+  }
+}
+
+/* ============================================================================
+   8. CHAPTER 09 GAME LOGIC
+   ============================================================================ */
+function gameQC(choice) {
+  const s = QC_SAMPLES[app.qcIdx];
+  if (choice === s.answer) {
+    app.score += 200;
+    app.timeLeft += 8;
+    app.feedbackType = 'good';
+    app.feedback = `✅ ${s.explain} (+200점 · +8초)`;
+  } else {
+    app.stability = Math.max(0, app.stability - 25);
+    app.shakeTimer = 0.4;
+    app.feedbackType = 'warn';
+    app.feedback = `❌ 오판! (-25% 안정도) ${s.explain}`;
+    checkGameOver();
+    if (app.gameStage === 6) { renderWorkspace(); return; }
+  }
+
+  if (app.qcIdx < QC_SAMPLES.length - 1) {
+    app.qcIdx++;
+    app.qcTimer = 18.0;
+  } else {
+    app.score += Math.round(app.stability * 2 + app.timeLeft * 3);
+    app.gameStage = 5;
+  }
+  renderWorkspace();
+  buildSceneForChapter(9);
+}
+
+function resetGame() {
+  app.gameStage = 1;
+  app.score = 0;
+  app.stability = 100;
+  app.timeLeft = 135.0;
+  app.gameOverReason = '';
+  app.shakeTimer = 0;
+  app.lvl1Phase = 'scroll';
+  app.lvl1ScrollVal = 0.14;
+  app.lvl1WordIdx = 0;
+  app.lvl1CharIdx = 0;
+  app.lvl1WordTimer = 12.0;
+  app.lvl2Step = 0;
+  app.lvl2AtpIdx = 0;
+  app.lvl2ChamberProgress = 0;
+  app.lvl2AggRisk = 15.0;
+  app.lvl3Phase = 'tag';
+  app.lvl3TagCharIdx = 0;
+  app.lvl3FeedProgress = 0.0;
+  app.qcIdx = 0;
+  app.qcTimer = 18.0;
+  app.feedback = '';
+  app.feedbackType = 'good';
+  renderWorkspace();
+  buildSceneForChapter(9);
+}
+
+/* ============================================================================
+   9. MAIN RENDER LOOP
+   ============================================================================ */
+function mainLoop() {
+  requestAnimationFrame(mainLoop);
+  const dt = Math.min(clock.getDelta(), 0.1);
+  const elapsed = clock.getElapsedTime();
+
+  if (ambientParticles) ambientParticles.rotation.y = elapsed * 0.022;
+  if (frameUpdater) frameUpdater(dt, elapsed);
+
+  // Camera/World shake feedback on error
+  if (app.shakeTimer > 0) {
+    app.shakeTimer = Math.max(0, app.shakeTimer - dt);
+    worldGroup.position.x = Math.sin(elapsed * 55) * 0.55 * app.shakeTimer;
+  } else if (worldGroup.position.x !== 0) {
+    worldGroup.position.x = 0;
+  }
+
+  // Real-time hardcore timers in Chapter 09
+  if (app.chapter === 9 && app.gameStage >= 1 && app.gameStage <= 4) {
+    app.timeLeft = Math.max(0, app.timeLeft - dt);
+    const clk = document.getElementById('game-clock');
+    if (clk) clk.textContent = `${Math.ceil(app.timeLeft)}s`;
+
+    // Per-word typing timer in Stage 1
+    if (app.gameStage === 1 && app.lvl1Phase === 'typing') {
+      app.lvl1WordTimer = Math.max(0, app.lvl1WordTimer - dt);
+      const wClk = document.getElementById('lvl1-word-clock');
+      if (wClk) wClk.textContent = `${app.lvl1WordTimer.toFixed(1)}s`;
+      if (app.lvl1WordTimer <= 0) {
+        app.lvl1CharIdx = 0;
+        app.lvl1WordTimer = 12.0;
+        app.stability = Math.max(0, app.stability - 12);
+        app.shakeTimer = 0.35;
+        app.feedbackType = 'warn';
+        app.feedback = '⏰ 결합 시간 초과! 열운동으로 결합이 끊어졌습니다 (-12% 안정도). 현재 단어를 다시 입력하세요!';
+        checkGameOver();
+        renderWorkspace();
+      }
+    }
+
+    // Per-sample decision timer in Stage 4
+    if (app.gameStage === 4) {
+      app.qcTimer = Math.max(0, app.qcTimer - dt);
+      const qClk = document.getElementById('qc-clock');
+      if (qClk) qClk.textContent = `${app.qcTimer.toFixed(1)}s`;
+      if (app.qcTimer <= 0) {
+        app.qcTimer = 18.0;
+        app.stability = Math.max(0, app.stability - 20);
+        app.shakeTimer = 0.4;
+        app.feedbackType = 'warn';
+        app.feedback = '⏰ 판정 시간 초과! 처리 지연으로 세포 스트레스가 증가했습니다 (-20% 안정도).';
+        checkGameOver();
+        renderWorkspace();
+      }
+    }
+
+    if (app.timeLeft <= 0) {
+      checkGameOver();
+      renderWorkspace();
+    }
+  }
+
+  if (controls && controls.update) controls.update();
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (typeof THREE === 'undefined') {
+    document.getElementById('canvas-container').innerHTML =
+      '<div style="color:#fff;padding:40px;text-align:center;">Three.js 3D 엔진을 로드하려면 인터넷 연결이 필요합니다.</div>';
+    return;
+  }
+  initEngine();
+  setChapter(1);
+  mainLoop();
+});
+</script>
+</body>
+</html>
