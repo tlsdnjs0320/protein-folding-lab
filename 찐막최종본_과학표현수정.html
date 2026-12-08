@@ -2890,7 +2890,7 @@ function renderWorkspace() {
         </div>
 
         <button class="ctrl-btn ${app.ch8ShowPlddt?'active':''}" onclick="app.ch8ShowPlddt=!app.ch8ShowPlddt; renderWorkspace(); buildSceneForChapter(8);">
-          <span>📊 색상 보기: ${app.ch8ShowPlddt ? 'pLDDT 예측 신뢰도 표시' : '2차 구조(α/β) 표시'}</span>
+          <span>📊 색상 보기: ${app.ch8ShowPlddt ? 'pLDDT 개념 예시 표시' : '2차 구조(α/β) 표시'}</span>
         </button>
 
         <div class="legend-row">
@@ -2899,6 +2899,7 @@ function renderWorkspace() {
           <span class="legend-chip"><i class="swatch" style="background:#eab308"></i>50~70 (낮음)</span>
           <span class="legend-chip"><i class="swatch" style="background:#f97316"></i>&lt; 50 (낮은 신뢰도; 유연성 가능)</span>
         </div>
+        <div class="science-note">위 색상과 점수는 pLDDT 구간의 의미를 설명하기 위해 임의로 설정한 교육용 예시값이며, 실제 AlphaFold 예측 결과에서 가져온 값이 아닙니다.</div>
       </aside>
     `;
     return;
